@@ -1,0 +1,20 @@
+# Dependencies and builds
+node_modules/
+.vite/
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Settings of this computer
+.env
+.env.*
+!.env.example
+*.local
+.claude/
+.vscode/
+.idea/
+.DS_Store
+*.sw?
