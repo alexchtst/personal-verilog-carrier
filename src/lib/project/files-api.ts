@@ -58,7 +58,9 @@ async function call<T>(action: string, body: object): Promise<T> {
   }).catch(() => null)
   const result = await response?.json().catch(() => null)
   if (!response || !result) {
-    throw new Error("Can't reach the file server. Is the app still running in the terminal?")
+    throw new Error(
+      "Can't reach the file server. Is the app still running in the terminal?"
+    )
   }
   if (!response.ok) throw new Error(result.error)
   return result
@@ -152,6 +154,18 @@ export const filesApi = {
     call("behaviorStop", { root, module }),
   plan: (root: string) => call<{ plan?: Plan }>("plan", { root }),
   planSave: (root: string, plan: Plan) => call("planSave", { root, plan }),
+  docs: (root: string) =>
+    call<{
+      files: { name: string; content: string; version: string }[]
+      others: string[]
+    }>("docs", { root }),
+  // Without a version it's a new file.
+  docSave: (root: string, name: string, content: string, version?: string) =>
+    call<{ version: string; conflict?: false } | { conflict: true }>(
+      "docSave",
+      { root, name, content, version }
+    ),
+  docDelete: (root: string, name: string) => call("docDelete", { root, name }),
   notes: (root: string) =>
     call<{ files: Record<string, LineNote[]>; unreadable: string[] }>("notes", {
       root,

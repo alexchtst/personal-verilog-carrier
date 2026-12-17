@@ -54,7 +54,21 @@ export type DataFlow = {
   label?: string // what flows there
 }
 
-export type Plan = { workflows: Workflow[]; steps: Step[]; flows: DataFlow[] }
+// Of the whole project, written on the PDSE page when it's finished.
+export type Evaluation = { result: string; obstacles: string; next: string }
+
+export type Plan = {
+  workflows: Workflow[]
+  steps: Step[]
+  flows: DataFlow[]
+  evaluation?: Evaluation
+}
+
+// Also for a step, which has no `next`.
+export const isEvaluated = (evaluation: Partial<Evaluation> = {}) =>
+  [evaluation.result, evaluation.obstacles, evaluation.next].some((text) =>
+    text?.trim()
+  )
 
 // Every project has this one.
 const mainWorkflow: Workflow = { id: "main", name: "main-workflow" }
@@ -65,6 +79,7 @@ export function completePlan({
   workflows = [],
   steps = [],
   flows = [],
+  evaluation,
 }: Partial<Plan>): Plan {
   const all = workflows.some(isMain) ? workflows : [mainWorkflow, ...workflows]
   return settled({
@@ -75,6 +90,7 @@ export function completePlan({
         : { ...step, workflow: mainWorkflow.id }
     ),
     flows,
+    ...(evaluation && { evaluation }),
   })
 }
 

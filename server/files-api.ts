@@ -21,6 +21,7 @@ import {
   stopBehavior,
 } from "./behavior.ts"
 import { CHECKPOINTS, createCheckpoint } from "./checkpoint.ts"
+import { deleteDoc, listDocs, saveDoc } from "./docs.ts"
 import { loadPlan, savePlan } from "./plan.ts"
 import {
   checkDesign,
@@ -419,6 +420,20 @@ const actions: Record<string, (body: Body) => Promise<unknown>> = {
   },
   async planSave(body) {
     return savePlan(await realFolder(text(body, "root")), body.plan)
+  },
+
+  // Technical documentation, see docs.ts.
+  async docs(body) {
+    return listDocs(await realFolder(text(body, "root")))
+  },
+  async docSave(body) {
+    const root = await realFolder(text(body, "root"))
+    const name = text(body, "name")
+    return saveDoc(root, name, text(body, "content"), body.version)
+  },
+  async docDelete(body) {
+    const root = await realFolder(text(body, "root"))
+    return deleteDoc(root, text(body, "name"))
   },
 
   // The notes next to the code, see notes.ts.

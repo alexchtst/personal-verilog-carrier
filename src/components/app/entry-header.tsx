@@ -1,7 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import {
-  CalendarDaysIcon,
   CircleCheckIcon,
   EllipsisVerticalIcon,
   FlagIcon,
@@ -10,7 +9,6 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
-import { NavLink } from "@/components/common/nav-link"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -49,7 +47,7 @@ export function EntryMenu() {
   const hasUnsaved = useHasUnsaved(current?.entry?.rootFolder)
   if (!current?.entry) return null
 
-  const { kind, entry, path } = current
+  const { kind, entry } = current
   const flagBlocked = !entry.priority && prioritiesFull
   const reopenBlocked = entry.done && projectsFull
 
@@ -98,10 +96,6 @@ export function EntryMenu() {
               one to reopen this.
             </p>
           )}
-          <DropdownMenuItem render={<NavLink url={`${path}/notes`} />}>
-            <CalendarDaysIcon />
-            Notes and Schedule
-          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"

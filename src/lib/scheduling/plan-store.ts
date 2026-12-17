@@ -13,6 +13,7 @@ import {
   settled,
   stepsIn,
   subOf,
+  type Evaluation,
   type Item,
   type Plan,
   type Step,
@@ -116,6 +117,13 @@ export function changeStep(id: string, changes: Partial<Step>) {
     steps: state.plan.steps.map((step) =>
       step.id === id ? { ...step, ...changes } : step
     ),
+  })
+}
+
+export function changeEvaluation(changes: Partial<Evaluation>) {
+  const old = state.plan?.evaluation
+  change({
+    evaluation: { result: "", obstacles: "", next: "", ...old, ...changes },
   })
 }
 

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 
 import { isIn, type FileNode } from "@/lib/project/files"
+import { today } from "@/lib/scheduling/plan"
 
 // Projects and technical docs added by the user, saved in this browser's localStorage.
 export type EntryKind = "projects" | "docs"
@@ -9,10 +10,13 @@ export type Entry = {
   name: string
   priority?: boolean
   done?: boolean // projects only
-  // Projects only: full path of the folder this app created the project in.
+  doneAt?: string // the day, as 2026-12-16
+  // Full path of the folder this app created the project in, or of the folder with
+  // the Markdown files of a doc.
   // Not named "root", which older data used for folders with the user's own files.
   rootFolder?: string
   files?: FileNode[] // projects only, the files shown from the root folder
+  project?: string // docs only, the id of the project with the modules
 }
 type Entries = Record<EntryKind, Entry[]>
 
@@ -135,6 +139,14 @@ export function setProjectRoot(
   update("projects", id, { rootFolder, files })
 }
 
+export function setDocFolder(id: string, rootFolder: string) {
+  update("docs", id, { rootFolder })
+}
+
+export function setDocProject(id: string, project?: string) {
+  update("docs", id, { project })
+}
+
 export function addProjectFiles(id: string, nodes: FileNode[]) {
   const files = entries.projects.find((project) => project.id === id)?.files
   if (!files) return
@@ -164,10 +176,14 @@ export function deleteEntry(kind: EntryKind, id: string) {
 // Finishing a project also frees its priority slot.
 export function setProjectDone(id: string, done: boolean) {
   if (done) {
-    update("projects", id, { done, priority: false })
+    update("projects", id, { done, doneAt: today(), priority: false })
   } else if (!projectsFull()) {
-    update("projects", id, { done })
+    update("projects", id, { done, doneAt: undefined })
   }
+}
+
+export function setProjectDoneAt(id: string, doneAt: string) {
+  update("projects", id, { doneAt })
 }
 
 export function useEntries(kind: EntryKind) {

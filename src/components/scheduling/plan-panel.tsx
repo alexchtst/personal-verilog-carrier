@@ -293,10 +293,12 @@ export function DayInput({
 export function TextArea({
   value,
   placeholder,
+  className,
   onChange,
 }: {
   value: string
   placeholder: string
+  className?: string
   onChange: (value: string) => void
 }) {
   return (
@@ -304,7 +306,10 @@ export function TextArea({
       value={value}
       placeholder={placeholder}
       rows={3}
-      className="field-sizing-content max-h-80 min-h-20 w-full resize-none rounded-lg border bg-background px-3 py-2 text-sm outline-hidden placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        "field-sizing-content max-h-80 min-h-20 w-full resize-none rounded-lg border bg-background px-3 py-2 text-sm outline-hidden placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        className
+      )}
       onChange={(event) => onChange(event.target.value)}
     />
   )

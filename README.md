@@ -15,7 +15,12 @@ computer and works with the files of your projects directly on disk.
   its internal signals.
 - **Scheduling**: flowcharts of the process with sub workflows, a calendar with
   drag and drop, the status of every step, and notes next to the code.
+- **Technical Documentation**: every module explained as Problem, Works and Test, in
+  Markdown files. Ports, code and simulation results can be taken from a project.
 - **Home**: warnings, the nearest deadlines and other notes of all ongoing projects.
+- **Important Notes, Done Evaluation and PDSE**: the important notes of every project,
+  what is done with its result and obstacles, and a report with an evaluation per
+  project.
 
 ## Getting started
 
@@ -106,7 +111,8 @@ The app is then at http://ach.pvc.localhost, about 15 seconds after logging in.
 | Read the log when something is wrong | `journalctl --user -u verilog-carier -n 50`     |
 | Not start at login anymore           | `systemctl --user disable --now verilog-carier` |
 
-`npm run dev` can run next to it, at http://localhost:5173.
+`npm run dev` can run next to it, at http://localhost:5173. `npm start`
+can't: stop the service first.
 
 ## Structure
 
@@ -125,7 +131,8 @@ The app is then at http://ach.pvc.localhost, about 15 seconds after logging in.
 ```
 
 `components/` and `lib/` use the same names for a feature: `project`, `memory`,
-`flow`, `behavior`, `waves`, `scheduling` and `notes`.
+`flow`, `behavior`, `waves`, `scheduling`, `notes`, `docs` and `overview` (the pages
+about all projects).
 
 ## Where your data is
 
@@ -141,3 +148,6 @@ else is in the folder of the project itself, not in this repository:
 | `plan`      | Workflows and schedule                      |
 | `notes`     | Notes next to the code, one file per source |
 | `.chkpt`    | Checkpoints                                 |
+
+Technical documentation is in the folder that you choose for it, with one Markdown
+file per module.

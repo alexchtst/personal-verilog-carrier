@@ -9,7 +9,7 @@ import { tcl } from "@codemirror/legacy-modes/mode/tcl"
 import { verilog } from "@codemirror/legacy-modes/mode/verilog"
 import { EditorState, type Extension } from "@codemirror/state"
 import { EditorView, keymap, scrollPastEnd } from "@codemirror/view"
-import { tags } from "@lezer/highlight"
+import { highlightCode, tags } from "@lezer/highlight"
 import { basicSetup } from "codemirror"
 
 import { isEditable } from "@/lib/project/files"
@@ -103,8 +103,23 @@ const highlighting = HighlightStyle.define([
   },
 ])
 
+const verilogLanguage = StreamLanguage.define(verilog)
+
+// A piece of Verilog for outside an editor, with the same colors.
+export function highlightVerilog(code: string) {
+  const parts: { text: string; style?: string }[] = []
+  highlightCode(
+    code,
+    verilogLanguage.parser.parse(code),
+    highlighting,
+    (text, style) => parts.push({ text, style: style || undefined }),
+    () => parts.push({ text: "\n" })
+  )
+  return parts
+}
+
 function languageOf(path: string): Extension {
-  if (/\.(v|vh|sv|svh)$/i.test(path)) return StreamLanguage.define(verilog)
+  if (/\.(v|vh|sv|svh)$/i.test(path)) return verilogLanguage
   if (/\.(tcl|xdc|sdc)$/i.test(path)) return StreamLanguage.define(tcl)
   return []
 }

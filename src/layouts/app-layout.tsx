@@ -1,9 +1,10 @@
 import { Fragment } from "react"
-import { Link, Outlet, useLocation } from "@tanstack/react-router"
+import { Link, Outlet, useLocation, useParams } from "@tanstack/react-router"
 
 import { AppSidebar } from "@/components/app/app-sidebar"
 import { BehaviorSidebar } from "@/components/behavior/behavior-sidebar"
 import { EntryMenu } from "@/components/app/entry-header"
+import { DocSidebar } from "@/components/docs/doc-sidebar"
 import { FlowSidebar } from "@/components/flow/flow-sidebar"
 import { MemorySidebar } from "@/components/memory/memory-sidebar"
 import { PlanSidebar } from "@/components/scheduling/plan-sidebar"
@@ -28,30 +29,35 @@ import { useCurrentEntry } from "@/hooks/use-current-entry"
 export function AppLayout() {
   const { pathname } = useLocation()
   const current = useCurrentEntry()
+  const { project: pdseProject, module } = useParams({ strict: false })
 
   const isScheduling = /^\/project\/[^/]+\/scheduling(\/|$)/.test(pathname)
-  // Scheduling has its own notes.
-  const isNotes = !isScheduling && pathname.endsWith("/notes")
   const generator = /^\/project\/[^/]+\/(memory|flow)-generator(\/|$)/.exec(
     pathname
   )?.[1]
   const isBehavior = /^\/project\/[^/]+\/behavior(\/|$)/.test(pathname)
-  const isSubpage = isNotes || isBehavior || isScheduling || !!generator
   // A project's dashboard gets the file tree sidebar, its generators and tools
   // have their own.
-  const project =
-    current?.kind === "projects" && !isNotes ? current.entry : undefined
+  const project = current?.kind === "projects" ? current.entry : undefined
+  const doc = current?.kind === "docs" ? current.entry : undefined
+  const isSubpage =
+    isBehavior || isScheduling || !!generator || !!(doc && module)
 
   const crumbs: { label: string; url?: string }[] = []
   if (current) {
     crumbs.push({ label: current.name, url: current.path })
-    if (isNotes) crumbs.push({ label: "Notes and Schedule" })
+    if (doc && module) crumbs.push({ label: module })
     if (isBehavior) crumbs.push({ label: "Behavior Inspector" })
     if (isScheduling) crumbs.push({ label: "Scheduling" })
     if (generator === "memory") crumbs.push({ label: "Memory Generator" })
     if (generator === "flow") crumbs.push({ label: "Flow Generator" })
-  } else if (pathname === "/pdse") {
-    crumbs.push({ label: "PDSE" })
+  } else if (pathname === "/important-notes") {
+    crumbs.push({ label: "Important Notes" })
+  } else if (pathname === "/done-evaluation") {
+    crumbs.push({ label: "Done Evaluation" })
+  } else if (/^\/pdse(\/|$)/.test(pathname)) {
+    crumbs.push({ label: "PDSE", url: "/pdse" })
+    if (pdseProject) crumbs.push({ label: pdseProject })
   }
 
   return (
@@ -72,6 +78,8 @@ export function AppLayout() {
         <PlanSidebar key={project.id} project={project} />
       ) : project ? (
         <ProjectSidebar key={project.id} project={project} />
+      ) : doc ? (
+        <DocSidebar key={doc.id} entry={doc} />
       ) : (
         <AppSidebar />
       )}

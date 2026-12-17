@@ -4,12 +4,10 @@ import * as React from "react"
 
 import { NavMain } from "@/components/app/nav-main"
 import { NavProjects } from "@/components/app/nav-projects"
-import { NavUser } from "@/components/app/nav-user"
 import { TeamSwitcher } from "@/components/app/team-switcher"
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar"
@@ -19,23 +17,16 @@ import {
   TerminalSquareIcon,
   FlagIcon,
   BookOpenIcon,
-  CalendarDaysIcon,
   StickyNoteIcon,
   ClipboardCheckIcon,
   ListChecksIcon,
 } from "lucide-react"
 
-// This is sample data.
 const data = {
-  user: {
-    name: "shadcn",
-    email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
-  },
   team: {
-    name: "Acme Inc",
+    name: "PVC",
     logo: <GalleryVerticalEndIcon />,
-    plan: "Enterprise",
+    description: "Personal Verilog Carier",
   },
   navMain: [
     {
@@ -56,21 +47,16 @@ const data = {
       icon: <BookOpenIcon />,
       isActive: true,
     },
-    {
-      title: "Notes and Schedule",
-      url: "#",
-      icon: <CalendarDaysIcon />,
-    },
   ],
   pinned: [
     {
       name: "Important Notes",
-      url: "#",
+      url: "/important-notes",
       icon: <StickyNoteIcon />,
     },
     {
       name: "Done Evaluation",
-      url: "#",
+      url: "/done-evaluation",
       icon: <ClipboardCheckIcon />,
     },
     {
@@ -99,7 +85,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }))
   const all = [...projects, ...docs]
 
-  const [projectsMenu, prioritiesMenu, docsMenu, notesMenu] = data.navMain
+  const [projectsMenu, prioritiesMenu, docsMenu] = data.navMain
   const navMain = [
     {
       ...projectsMenu,
@@ -116,11 +102,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       emptyText: "No documentation yet",
       items: docs.map(({ title, url }) => ({ title, url })),
     },
-    {
-      ...notesMenu,
-      emptyText: "No notes yet",
-      items: all.map((entry) => ({ ...entry, url: `${entry.url}/notes` })),
-    },
   ]
 
   return (
@@ -132,9 +113,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavMain items={navMain} />
         <NavProjects projects={data.pinned} />
       </SidebarContent>
-      <SidebarFooter>
-        <NavUser user={data.user} />
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )

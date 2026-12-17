@@ -7,11 +7,12 @@ import {
 import { AppLayout } from "@/layouts/app-layout"
 import { BehaviorPage } from "@/pages/behavior-page"
 import { DocPage } from "@/pages/doc-page"
+import { DoneEvaluationPage } from "@/pages/done-evaluation-page"
 import { FlowGeneratorPage } from "@/pages/flow-generator-page"
 import { HomePage } from "@/pages/home-page"
+import { ImportantNotesPage } from "@/pages/important-notes-page"
 import { MemoryGeneratorPage } from "@/pages/memory-generator-page"
 import { NotFoundPage } from "@/pages/not-found-page"
-import { NotesPage } from "@/pages/notes-page"
 import { PlanPage } from "@/pages/plan-page"
 import { PdsePage } from "@/pages/pdse-page"
 import { ProjectPage } from "@/pages/project-page"
@@ -41,10 +42,11 @@ const docRoute = createRoute({
   component: DocPage,
 })
 
-const projectNotesRoute = createRoute({
+// One module of it: /docs-async-fifo/module/write_pointer.
+const docModuleRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/project/$id/notes",
-  component: NotesPage,
+  path: "/docs-{$docId}/module/$module",
+  component: DocPage,
 })
 
 // Matches /project/riscv-core/memory-generator and .../memory-generator/counter.
@@ -91,15 +93,22 @@ const schedulingRoute = createRoute({
   component: PlanPage,
 })
 
-const docNotesRoute = createRoute({
+const importantNotesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/docs-{$docId}/notes",
-  component: NotesPage,
+  path: "/important-notes",
+  component: ImportantNotesPage,
 })
 
+const doneEvaluationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/done-evaluation",
+  component: DoneEvaluationPage,
+})
+
+// All projects, or the report of one: /pdse/riscv-core.
 const pdseRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/pdse",
+  path: "/pdse/{-$project}",
   component: PdsePage,
 })
 
@@ -107,7 +116,6 @@ export const router = createRouter({
   routeTree: rootRoute.addChildren([
     homeRoute,
     projectRoute,
-    projectNotesRoute,
     memoryGeneratorRoute,
     flowGeneratorRoute,
     flowInternalsRoute,
@@ -115,7 +123,9 @@ export const router = createRouter({
     behaviorRoute,
     schedulingRoute,
     docRoute,
-    docNotesRoute,
+    docModuleRoute,
+    importantNotesRoute,
+    doneEvaluationRoute,
     pdseRoute,
   ]),
 })

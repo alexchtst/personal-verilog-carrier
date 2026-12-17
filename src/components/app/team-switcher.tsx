@@ -30,7 +30,7 @@ export function TeamSwitcher({
   team: {
     name: string
     logo: React.ReactNode
-    plan: string
+    description: string
   }
 }) {
   const { isMobile } = useSidebar()
@@ -61,7 +61,7 @@ export function TeamSwitcher({
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{team.name}</span>
-              <span className="truncate text-xs">{team.plan}</span>
+              <span className="truncate text-xs">{team.description}</span>
             </div>
             <ChevronsUpDownIcon className="ml-auto" />
           </DropdownMenuTrigger>
