@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dialog"
 import type { Diagram, DiagramBlock } from "@/lib/docs/doc"
 import type { PortNode } from "@/lib/flow/flow-design"
+import { GRID, keepApart } from "@/lib/flow/flow-layout"
 import { routeWires } from "@/lib/flow/flow-wires"
 
 type BlockNode = Node<{ name: string; isEditable: boolean }, "block">
@@ -132,7 +133,7 @@ function Canvas({
     type: "wire",
     selected: selectedLines.includes(id),
     markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
-    data: { points: routes.get(id), label },
+    data: { route: routes.get(id), label },
   }))
 
   function addBlock(name: string) {
@@ -193,7 +194,8 @@ function Canvas({
         nodesConnectable={isEditable}
         elementsSelectable={isEditable}
         onNodesChange={(changes) => {
-          const next = changes.applyTo(nodes)
+          const changed = changes.applyTo(nodes)
+          const next = onChange ? keepApart(nodes, changed) : changed
           setMeasured(
             Object.fromEntries(next.map(({ id, measured }) => [id, measured]))
           )
@@ -252,6 +254,8 @@ function Canvas({
         preventScrolling={false}
         deleteKeyCode={isEditable ? ["Backspace", "Delete"] : null}
         zIndexMode="manual"
+        snapToGrid
+        snapGrid={GRID}
         fitView
         fitViewOptions={{ maxZoom: 1 }}
         minZoom={0.1}

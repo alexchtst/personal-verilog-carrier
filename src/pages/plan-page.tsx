@@ -33,6 +33,7 @@ import { useCurrentEntry } from "@/hooks/use-current-entry"
 import { usePlanPage } from "@/hooks/use-plan-page"
 import type { ModuleNode } from "@/lib/flow/flow-design"
 import { loadProject } from "@/lib/flow/flow-store"
+import { GRID } from "@/lib/flow/flow-layout"
 import { routeWires } from "@/lib/flow/flow-wires"
 import {
   hasFlow,
@@ -396,7 +397,7 @@ function Canvas({
     type: "wire",
     selected: selectedFlows.includes(id),
     markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
-    data: { points: routes.get(id), label },
+    data: { route: routes.get(id), label },
   }))
 
   React.useEffect(() => {
@@ -467,6 +468,8 @@ function Canvas({
         }}
         // It would zoom in as well.
         zoomOnDoubleClick={false}
+        snapToGrid
+        snapGrid={GRID}
         onNodeDoubleClick={(event, { id }) => {
           // Not for its pins, its menu and its dialog.
           const target = event.target as Element

@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate, useParams } from "@tanstack/react-router"
 import {
   Background,
+  ControlButton,
   Controls,
   Panel,
   ReactFlow,
@@ -15,6 +16,7 @@ import {
   EllipsisVerticalIcon,
   PencilIcon,
   PlusIcon,
+  RouteIcon,
   ScanEyeIcon,
   Settings2Icon,
   Trash2Icon,
@@ -44,12 +46,14 @@ import {
   addTrigger,
   changeEdges,
   changeNodes,
+  clearRoutes,
   connect,
   deleteTrigger,
   errorsOf,
   nodesOf,
   setEditing,
   setParam,
+  setRoute,
   showNotice,
   useBehavior,
 } from "@/lib/behavior/behavior-store"
@@ -59,6 +63,8 @@ import {
   type ModuleNode,
 } from "@/lib/flow/flow-design"
 import { useFlow } from "@/lib/flow/flow-store"
+import { GRID } from "@/lib/flow/flow-layout"
+import { WireEditContext } from "@/lib/flow/flow-wire-edit"
 import { routeWires } from "@/lib/flow/flow-wires"
 import {
   INSTANCE,
@@ -170,7 +176,7 @@ function Canvas({
     ...edge,
     type: "wire",
     selected: selectedEdges.includes(edge.id),
-    data: { points: routes.get(edge.id), isInspected: false },
+    data: { route: routes.get(edge.id), isCustom: !!edge.data?.route },
   }))
   const free = freeInputs(info.ports, bench).map(({ name }) => name)
 
@@ -182,102 +188,116 @@ function Canvas({
   }, [fitView, count, isEditing])
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-      onNodesChange={changeNodes}
-      onEdgesChange={changeEdges}
-      onConnect={connect}
-      isValidConnection={(connection) =>
-        !connectionProblem(design, {
-          ...connection,
-          sourceHandle: connection.sourceHandle ?? null,
-          targetHandle: connection.targetHandle ?? null,
-        })
-      }
-      onConnectStart={() => showNotice()}
-      onNodeClick={(event, { id }) => {
-        showNotice()
-        // Not for its pins, its buttons, and what is in its dialogs.
-        const target = event.target as Element
-        if (
-          !event.currentTarget.contains(target) ||
-          target.closest("button, .react-flow__handle")
-        ) {
-          return
-        }
-        if (id !== INSTANCE) setEditing(id)
-        else if (result?.vcd) openPage(info.name, "signals")
-      }}
-      onEdgeClick={() => showNotice()}
-      onPaneClick={() => showNotice()}
-      // Says why a connection was refused.
-      onConnectEnd={(_, { isValid, fromHandle, toHandle }) => {
-        if (isValid || !fromHandle || !toHandle) return
-        if (fromHandle.type === toHandle.type) {
-          showNotice(
-            fromHandle.type === "source"
-              ? "Both of these drive a signal. Connect an output to an input."
-              : "Neither of these drives a signal. Connect an output to an input."
-          )
-          return
-        }
-        const [source, target] =
-          fromHandle.type === "source"
-            ? [fromHandle, toHandle]
-            : [toHandle, fromHandle]
-        showNotice(
-          connectionProblem(design, {
-            source: source.nodeId,
-            sourceHandle: source.id ?? null,
-            target: target.nodeId,
-            targetHandle: target.id ?? null,
+    <WireEditContext value={{ nodes, edges: bench.edges, onRoute: setRoute }}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={changeNodes}
+        onEdgesChange={changeEdges}
+        onConnect={connect}
+        isValidConnection={(connection) =>
+          !connectionProblem(design, {
+            ...connection,
+            sourceHandle: connection.sourceHandle ?? null,
+            targetHandle: connection.targetHandle ?? null,
           })
-        )
-      }}
-      deleteKeyCode={["Backspace", "Delete"]}
-      // Lines stay behind the blocks, also when a block is selected.
-      zIndexMode="manual"
-      fitView
-      fitViewOptions={{ maxZoom: 1 }}
-      minZoom={0.1}
-    >
-      <Background />
-      <Controls showInteractive={false} className="m-3" />
-      {notice && (
-        <Panel
-          position="bottom-center"
-          role="status"
-          className="m-3 max-h-40 max-w-md overflow-y-auto rounded-lg border bg-popover px-3 py-2 text-sm whitespace-pre-wrap text-popover-foreground shadow-sm"
-        >
-          {notice}
-        </Panel>
-      )}
-      <Panel
-        position="top-left"
-        className="nokey m-3 flex max-w-sm flex-col items-start gap-2 text-xs text-muted-foreground"
+        }
+        onConnectStart={() => showNotice()}
+        onNodeClick={(event, { id }) => {
+          showNotice()
+          // Not for its pins, its buttons, and what is in its dialogs.
+          const target = event.target as Element
+          if (
+            !event.currentTarget.contains(target) ||
+            target.closest("button, .react-flow__handle")
+          ) {
+            return
+          }
+          if (id !== INSTANCE) setEditing(id)
+          else if (result?.vcd) openPage(info.name, "signals")
+        }}
+        onEdgeClick={() => showNotice()}
+        onPaneClick={() => showNotice()}
+        // Says why a connection was refused.
+        onConnectEnd={(_, { isValid, fromHandle, toHandle }) => {
+          if (isValid || !fromHandle || !toHandle) return
+          if (fromHandle.type === toHandle.type) {
+            showNotice(
+              fromHandle.type === "source"
+                ? "Both of these drive a signal. Connect an output to an input."
+                : "Neither of these drives a signal. Connect an output to an input."
+            )
+            return
+          }
+          const [source, target] =
+            fromHandle.type === "source"
+              ? [fromHandle, toHandle]
+              : [toHandle, fromHandle]
+          showNotice(
+            connectionProblem(design, {
+              source: source.nodeId,
+              sourceHandle: source.id ?? null,
+              target: target.nodeId,
+              targetHandle: target.id ?? null,
+            })
+          )
+        }}
+        deleteKeyCode={["Backspace", "Delete"]}
+        // Lines stay behind the blocks, also when a block is selected.
+        zIndexMode="manual"
+        snapToGrid
+        snapGrid={GRID}
+        fitView
+        fitViewOptions={{ maxZoom: 1 }}
+        minZoom={0.1}
       >
-        <Button
-          variant={count ? "outline" : "default"}
-          size="sm"
-          onClick={() => addTrigger(modules)}
-        >
-          <PlusIcon />
-          New Trigger
-        </Button>
-        {free.length > 0 && (
-          <p className="line-clamp-3 wrap-anywhere" title={free.join(", ")}>
-            {count
-              ? "Nothing drives "
-              : "Make a trigger, a module of your own that drives "}
-            <span className="font-mono">{free.join(", ")}</span>
-            {!count && ". The helper opens next to the canvas."}
-          </p>
+        <Background />
+        <Controls showInteractive={false} className="m-3">
+          {bench.edges.some(({ data }) => data?.route) && (
+            <ControlButton
+              title="Automatic paths for all lines"
+              aria-label="Automatic paths for all lines"
+              onClick={clearRoutes}
+            >
+              <RouteIcon className="fill-none!" />
+            </ControlButton>
+          )}
+        </Controls>
+        {notice && (
+          <Panel
+            position="bottom-center"
+            role="status"
+            className="m-3 max-h-40 max-w-md overflow-y-auto rounded-lg border bg-popover px-3 py-2 text-sm whitespace-pre-wrap text-popover-foreground shadow-sm"
+          >
+            {notice}
+          </Panel>
         )}
-      </Panel>
-    </ReactFlow>
+        <Panel
+          position="top-left"
+          className="nokey m-3 flex max-w-sm flex-col items-start gap-2 text-xs text-muted-foreground"
+        >
+          <Button
+            variant={count ? "outline" : "default"}
+            size="sm"
+            onClick={() => addTrigger(modules)}
+          >
+            <PlusIcon />
+            New Trigger
+          </Button>
+          {free.length > 0 && (
+            <p className="line-clamp-3 wrap-anywhere" title={free.join(", ")}>
+              {count
+                ? "Nothing drives "
+                : "Make a trigger, a module of your own that drives "}
+              <span className="font-mono">{free.join(", ")}</span>
+              {!count && ". The helper opens next to the canvas."}
+            </p>
+          )}
+        </Panel>
+      </ReactFlow>
+    </WireEditContext>
   )
 }
 

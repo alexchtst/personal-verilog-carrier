@@ -2,8 +2,6 @@
 // module under test in the Behavior Inspector. It's made with the helper, where each
 // output is a pulse, a constant or a counter, or written as Verilog.
 
-import type { Edge } from "@xyflow/react"
-
 import {
   clockFor,
   isClockName,
@@ -17,6 +15,7 @@ import {
   connectionProblem,
   hasConnection,
   rangeOf,
+  type FlowEdge,
   type FlowNode,
   type ModuleNode,
   type Port,
@@ -44,8 +43,8 @@ export type Bench = {
   position: { x: number; y: number } // of the module
   triggers: Trigger[]
   edges: Pick<
-    Edge,
-    "id" | "source" | "sourceHandle" | "target" | "targetHandle"
+    FlowEdge,
+    "id" | "source" | "sourceHandle" | "target" | "targetHandle" | "data"
   >[]
 }
 

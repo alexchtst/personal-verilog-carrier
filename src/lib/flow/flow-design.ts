@@ -66,9 +66,12 @@ export type PortNode = Node<Port, "port">
 export type FlowNode = ModuleNode | PortNode
 // A signal that is inspected: a pin, or a signal inside a block.
 export type Probe = { node: string; scope: string; name: string }
+// `route` is only there when the line was moved by hand, see flow-wires.ts.
+export type FlowEdge = Edge<{ route?: number[] }>
+
 export type Design = {
   nodes: FlowNode[]
-  edges: Edge[]
+  edges: FlowEdge[]
   probes: Probe[]
   cycles: number // how long a simulation run takes
   primaryClock?: string // the id of the clock generator that counts them

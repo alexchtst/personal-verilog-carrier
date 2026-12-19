@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react"
 import type {
   Connection,
-  Edge,
   EdgeChangeset,
   NodeChangeset,
   XYPosition,
@@ -16,6 +15,7 @@ import {
   probeKey,
   signalOf,
   type Design,
+  type FlowEdge,
   type FlowNode,
   type ModuleInfo,
   type ModuleNode,
@@ -23,6 +23,8 @@ import {
   type Probe,
   type RunSummary,
 } from "@/lib/flow/flow-design"
+import { keepApart, toGrid } from "@/lib/flow/flow-layout"
+import { moveRoutes, type Route } from "@/lib/flow/flow-wires"
 
 // The open design of the flow generator. The sidebar and the canvas both use it,
 // and every change is saved to flow/<name>.json.
@@ -95,13 +97,16 @@ function serialize({ nodes, edges, probes, cycles, primaryClock }: Design) {
       position,
       data,
     })),
-    edges: edges.map(({ id, source, sourceHandle, target, targetHandle }) => ({
-      id,
-      source,
-      sourceHandle,
-      target,
-      targetHandle,
-    })),
+    edges: edges.map(
+      ({ id, source, sourceHandle, target, targetHandle, data }) => ({
+        id,
+        source,
+        sourceHandle,
+        target,
+        targetHandle,
+        data: data?.route && { route: data.route },
+      })
+    ),
     probes,
     cycles,
     primaryClock,
@@ -213,7 +218,16 @@ export async function openDesign(root: string, name?: string) {
     if (![nodes, edges, probes].every(Array.isArray)) {
       throw new Error(`flow/${name}.json isn't a design.`)
     }
-    const design = { nodes, edges, probes, cycles, primaryClock }
+    const design = {
+      nodes: nodes.map((node) => ({
+        ...node,
+        position: toGrid(node.position),
+      })),
+      edges,
+      probes,
+      cycles,
+      primaryClock,
+    }
     savedContent = serialize(design)
     update({ design })
     if (!flow.loading) await refreshPorts()
@@ -310,16 +324,37 @@ function replaceNodes(nodes: FlowNode[]) {
 
 export function changeNodes(changes: NodeChangeset<FlowNode>) {
   if (!flow.design) return
-  const { nodes: before, probes } = flow.design
-  const nodes = changes.applyTo(before)
-  if (nodes.length >= before.length) return change({ nodes })
+  const { nodes: before, edges, probes } = flow.design
+  const nodes = keepApart(before, changes.applyTo(before))
+  if (nodes.length >= before.length) {
+    return change({ nodes, edges: moveRoutes(before, nodes, edges) })
+  }
   // The signals of a deleted block go too.
   const ids = new Set(nodes.map(({ id }) => id))
   change({ nodes, probes: probes.filter(({ node }) => ids.has(node)) })
 }
 
-export function changeEdges(changes: EdgeChangeset<Edge>) {
+export function changeEdges(changes: EdgeChangeset<FlowEdge>) {
   if (flow.design) change({ edges: changes.applyTo(flow.design.edges) })
+}
+
+// Without a route the line finds its own way again.
+export function setRoute(id: string, route?: Route) {
+  if (!flow.design) return
+  change({
+    edges: flow.design.edges.map((edge) =>
+      edge.id === id ? { ...edge, data: { ...edge.data, route } } : edge
+    ),
+  })
+}
+
+export function clearRoutes() {
+  if (!flow.design) return
+  change({
+    edges: flow.design.edges.map((edge) =>
+      edge.data?.route ? { ...edge, data: undefined } : edge
+    ),
+  })
 }
 
 export function setResultView(
@@ -398,7 +433,7 @@ export async function stopRun() {
   if (root && name) await filesApi.flowStop(root, name).catch(() => {})
 }
 
-function edgeOf(connection: Connection): Edge {
+function edgeOf(connection: Connection): FlowEdge {
   return { id: crypto.randomUUID(), ...connection }
 }
 
@@ -427,20 +462,6 @@ export function setVisibleCenter(getCenter: () => XYPosition) {
 const deselected = (nodes: FlowNode[]) =>
   nodes.map((node) => (node.selected ? { ...node, selected: false } : node))
 
-// Next to what is already there instead of exactly on top of it.
-function freePosition(nodes: FlowNode[], { x, y }: XYPosition) {
-  while (
-    nodes.some(
-      ({ position }) =>
-        Math.abs(position.x - x) < 20 && Math.abs(position.y - y) < 20
-    )
-  ) {
-    x += 30
-    y += 30
-  }
-  return { x, y }
-}
-
 export function addModule(module: string, position?: XYPosition) {
   const info = flow.modules.find((item) => item.name === module)
   if (!flow.design || !info) return
@@ -448,7 +469,8 @@ export function addModule(module: string, position?: XYPosition) {
   const node: ModuleNode = {
     id: crypto.randomUUID(),
     type: "module",
-    position: freePosition(nodes, position ?? visibleCenter()),
+    // Moves to a free place once its size is known, see changeNodes.
+    position: toGrid(position ?? visibleCenter()),
     selected: true,
     data: {
       module,

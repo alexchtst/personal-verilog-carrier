@@ -1,6 +1,17 @@
-import type { Edge, XYPosition } from "@xyflow/react"
+import type { XYPosition } from "@xyflow/react"
 
-import type { FlowNode } from "@/lib/flow/flow-design"
+import type { FlowEdge, FlowNode } from "@/lib/flow/flow-design"
+import {
+  COST,
+  LANE,
+  MIN_GAP,
+  STUB,
+  findWay,
+  isBlocked,
+  rangesMeet,
+  type Box,
+  type Segment,
+} from "@/lib/flow/flow-maze"
 
 // Finds a path for every connection on the canvas. Lines of different signals
 // never run on top of each other, they only cross. Connections that start at the
@@ -12,21 +23,23 @@ const PIN_HEIGHT = 24
 const PORT_MIDDLE = 16
 const PIN_RADIUS = 5
 
-const STUB = 16 // straight part at a pin, before the first corner
-const LANE = 10 // between neighboring lines
-const MIN_GAP = 7 // closer than this counts as on top of each other
-const BLOCK_GAP = 4 // less than PIN_RADIUS, so a pin is outside its own block
 const MAX_LANES = 40
-const MAX_CHANNELS = 36
+const MAGNET = 6 // a part that is dragged this close to another one joins it
+const MAX_SEARCH = 400 // how far from the pointer a dragged part can end up
 
-type Segment = { net: string; from: XYPosition; to: XYPosition }
-type Box = { left: number; right: number; top: number; bottom: number }
+// A route is where the parts of a line are between its two pins, in turn the x of
+// a vertical part and the y of a horizontal one. It starts and ends with an x. The
+// first and last part are always horizontal, at the height of the pins, so a route
+// stays valid when the blocks move.
+export type Route = number[]
+
 type Wire = {
   id: string
   net: string
   bundle: string
   from: XYPosition
   to: XYPosition
+  route?: Route
 }
 
 function boxOf(node: FlowNode): Box | undefined {
@@ -60,12 +73,27 @@ function segmentsOf(net: string, points: XYPosition[]): Segment[] {
   return points.slice(1).map((to, index) => ({ net, from: points[index], to }))
 }
 
-// Whether two ranges have more in common than a point.
-function rangesMeet(a1: number, a2: number, b1: number, b2: number, pad = 0) {
-  return (
-    Math.max(Math.min(a1, a2), Math.min(b1, b2)) <
-    Math.min(Math.max(a1, a2), Math.max(b1, b2)) + pad
-  )
+const isRoute = (route: unknown): route is Route =>
+  Array.isArray(route) && route.length % 2 === 1 && route.every(Number.isFinite)
+
+export function pointsOf(from: XYPosition, to: XYPosition, route: Route) {
+  const points = [from]
+  let { y } = from
+  for (let index = 0; index < route.length; index += 2) {
+    const x = route[index]
+    const next = route[index + 1] ?? to.y
+    points.push({ x, y }, { x, y: next })
+    y = next
+  }
+  points.push(to)
+  return points
+}
+
+// The other way around, for corner points that take turns.
+function routeOf([, ...corners]: XYPosition[]): Route {
+  corners.pop()
+  if (!corners.length) return []
+  return corners.slice(0, -1).map(({ x, y }, index) => (index % 2 ? y : x))
 }
 
 // Whether a vertical line (v1 to v2) and a horizontal one (h1 to h2) cross.
@@ -78,7 +106,8 @@ function cross(v1: XYPosition, v2: XYPosition, h1: XYPosition, h2: XYPosition) {
   )
 }
 
-type Cost = { total: number; isClean: boolean }
+const BLOCKED = 1e6
+type Cost = { total: number; isBlocked: boolean; isClean: boolean }
 
 // Nothing when the cost is sure to reach `limit`: most paths are given up early,
 // which keeps dragging a block smooth.
@@ -100,7 +129,11 @@ function costOf(
       Math.abs(points[index].y - points[index - 1].y)
   }
   const total = () =>
-    overlaps * 1000 + blocked * 200 + untidy * 10 + crossings * 3 + length / 50
+    overlaps * COST.overlap +
+    blocked * BLOCKED +
+    untidy * COST.untidy +
+    crossings * COST.crossing +
+    length * COST.length
 
   for (let index = 1; index < points.length; index++) {
     if (total() >= limit) return
@@ -112,7 +145,7 @@ function costOf(
       if (vertical === (a.x === b.x)) {
         const gap = vertical ? Math.abs(from.x - a.x) : Math.abs(from.y - a.y)
         const isSame = other.net === net
-        if (gap >= MIN_GAP || (isSame && !gap)) continue
+        if (gap >= MIN_GAP || (isSame && gap <= 0.1)) continue
         const meets = vertical
           ? rangesMeet(from.y, to.y, a.y, b.y, MIN_GAP)
           : rangesMeet(from.x, to.x, a.x, b.x, MIN_GAP)
@@ -125,19 +158,13 @@ function costOf(
       }
     }
     for (const box of boxes) {
-      if (
-        Math.max(from.x, to.x) > box.left - BLOCK_GAP &&
-        Math.min(from.x, to.x) < box.right + BLOCK_GAP &&
-        Math.max(from.y, to.y) > box.top - BLOCK_GAP &&
-        Math.min(from.y, to.y) < box.bottom + BLOCK_GAP
-      ) {
-        blocked++
-      }
+      if (isBlocked(box, from, to)) blocked++
     }
   }
   if (total() >= limit) return
   return {
     total: total(),
+    isBlocked: blocked > 0,
     isClean: !overlaps && !blocked,
   }
 }
@@ -184,81 +211,40 @@ function directRoute(
   return best
 }
 
-// Around blocks, backwards, or where two signals swap places: first to a free
-// height, then along it, then to the pin.
-function detour(wire: Wire, placed: Segment[], boxes: Box[]) {
-  const { net, from, to } = wire
-  const middle = (from.y + to.y) / 2
-  const channels = [middle, middle - 12, middle + 12]
-  const left = Math.min(from.x, to.x) - 100
-  const right = Math.max(from.x, to.x) + 100
-  for (const box of boxes) {
-    if (box.right < left || box.left > right) continue
-    for (let lane = 0; lane < 6; lane++) {
-      channels.push(box.top - STUB - lane * LANE)
-      channels.push(box.bottom + STUB + lane * LANE)
-    }
-  }
-  const distance = (y: number) => Math.abs(y - from.y) + Math.abs(y - to.y)
-  channels.sort((a, b) => distance(a) - distance(b))
-
-  const shared = lanesOf(net, placed)
-  // The cheapest lane next to one of the two pins.
-  function laneAt(pin: XYPosition, direction: 1 | -1, y: number) {
-    let best = { x: pin.x, total: Infinity }
-    const lanes = shared.filter(
-      (x) =>
-        (x - pin.x) * direction >= STUB && (x - pin.x) * direction < 16 * LANE
-    )
-    for (let index = 0; index < 16; index++) {
-      lanes.push(pin.x + direction * (STUB + index * LANE))
-    }
-    for (const x of lanes) {
-      const points = [pin, { x, y: pin.y }, { x, y }]
-      const cost = costOf(net, points, placed, boxes, best.total)
-      if (cost) best = { x, total: cost.total }
-    }
-    return best.x
-  }
-
-  let best: { points: XYPosition[]; cost: Cost } | undefined
-  for (const y of channels.slice(0, MAX_CHANNELS)) {
-    // The channels are sorted, so the rest can only be longer.
-    if (best && distance(y) / 50 >= best.cost.total) break
-    const x1 = laneAt(from, 1, y)
-    const x2 = laneAt(to, -1, y)
-    const points = [
-      from,
-      { x: x1, y: from.y },
-      { x: x1, y },
-      { x: x2, y },
-      { x: x2, y: to.y },
-      to,
-    ]
-    const cost = costOf(net, points, placed, boxes, best?.cost.total)
-    if (cost) best = { points, cost }
-  }
-  return best
-}
-
-// The corner points per edge id. Edges without a path, because their blocks
-// aren't measured yet, are left out.
-export function routeWires(nodes: FlowNode[], edges: Edge[]) {
+// The lines between measured blocks.
+function wiresOf(nodes: FlowNode[], edges: FlowEdge[]) {
   const byId = new Map(nodes.map((node) => [node.id, node]))
-  const wires: Wire[] = []
-  for (const edge of edges) {
+  return edges.flatMap((edge): Wire[] => {
     const from = pinPosition(byId.get(edge.source), edge.sourceHandle, "right")
     const to = pinPosition(byId.get(edge.target), edge.targetHandle, "left")
-    if (!from || !to) continue
-    wires.push({
-      id: edge.id,
-      net: `${edge.source} ${edge.sourceHandle}`,
-      bundle: `${edge.source} ${edge.target}`,
-      from,
-      to,
-    })
-  }
+    if (!from || !to) return []
+    return [
+      {
+        id: edge.id,
+        net: `${edge.source} ${edge.sourceHandle}`,
+        bundle: `${edge.source} ${edge.target}`,
+        from,
+        to,
+        route: isRoute(edge.data?.route) ? edge.data.route : undefined,
+      },
+    ]
+  })
+}
 
+const boxesOf = (nodes: FlowNode[]) =>
+  nodes.flatMap((node) => boxOf(node) ?? [])
+
+// The parts at the pins can't move, so the others have to avoid them.
+const stubsOf = (wires: Wire[]): Segment[] =>
+  wires.flatMap(({ net, from, to }) => [
+    { net, from, to: { x: from.x + STUB, y: from.y } },
+    { net, from: { x: to.x - STUB, y: to.y }, to },
+  ])
+
+// The route per edge id. Edges without one, because their blocks aren't measured
+// yet, are left out.
+export function routeWires(nodes: FlowNode[], edges: FlowEdge[]) {
+  const wires = wiresOf(nodes, edges)
   // Lines going down start from the lowest one and lines going up from the
   // highest, so that the lines between two blocks nest instead of cross.
   const rank = ({ from, to }: Wire) =>
@@ -269,38 +255,157 @@ export function routeWires(nodes: FlowNode[], edges: Edge[]) {
       (rank(a) === 1 ? b.from.y - a.from.y : a.from.y - b.from.y)
   )
 
-  const blocks = nodes.map(boxOf).filter((box) => box !== undefined)
-  // The parts at the pins can't move, so the others have to avoid them.
-  const placed = wires.flatMap(({ net, from, to }) => [
-    { net, from, to: { x: from.x + STUB, y: from.y } },
-    { net, from: { x: to.x - STUB, y: to.y }, to },
-  ])
+  const boxes = boxesOf(nodes)
+  const placed = stubsOf(wires)
   const bundles = new Map<string, { size: number; used: number }>()
   for (const { bundle } of wires) {
     const item = bundles.get(bundle) ?? { size: 0, used: 0 }
     bundles.set(bundle, { ...item, size: item.size + 1 })
   }
 
-  const routes = new Map<string, XYPosition[]>()
+  const routes = new Map<string, Route>()
+  // The ones that were moved by hand come first, the others make way for them.
+  // While there is a block on it, such a line is routed like the others.
+  for (const { id, net, from, to, route } of wires) {
+    if (!route) continue
+    const points = pointsOf(from, to, route)
+    if (costOf(net, points, [], boxes)?.isBlocked) continue
+    placed.push(...segmentsOf(net, points))
+    routes.set(id, route)
+  }
   for (const wire of wires) {
     const { id, net, bundle, from, to } = wire
+    if (routes.has(id)) continue
     const lines = bundles.get(bundle)!
     const middle = (from.x + to.x) / 2
     const start = middle + (lines.used++ - (lines.size - 1) / 2) * LANE
 
-    const direct = directRoute(wire, start, placed, blocks)
-    let points = direct?.points
-    if (!direct?.cost.isClean) {
-      const around = detour(wire, placed, blocks)
-      if (around && (!direct || around.cost.total < direct.cost.total)) {
-        points = around.points
-      }
-    }
+    const direct = directRoute(wire, start, placed, boxes)
+    const points = direct?.cost.isClean
+      ? direct.points
+      : (findWay(net, from, to, placed, boxes) ?? direct?.points)
     if (!points) continue
-    placed.push(...segmentsOf(net, points))
-    routes.set(id, points)
+    const route = routeOf(points)
+    // Straight from pin to pin.
+    if (!route.length) route.push(middle)
+    placed.push(...segmentsOf(net, pointsOf(from, to, route)))
+    routes.set(id, route)
   }
   return routes
+}
+
+// Removes the parts that have no length.
+function tidy(from: XYPosition, to: XYPosition, route: Route) {
+  const result = [...route]
+  for (let index = 0; index < result.length; index++) {
+    if (result.length < 3) break
+    const next = index + 2 < result.length ? result[index + 2] : undefined
+    if (index === 1 && result[1] === from.y) result.splice(0, 2)
+    else if (index === result.length - 2 && result[index] === to.y) {
+      result.splice(index, 2)
+    } else if (result[index] === next) result.splice(index + 1, 2)
+    else continue
+    index = -1
+  }
+  return result
+}
+
+// Starts moving one part of a line: 0 is the one at the first pin. The returned
+// function gives the route for a new place of that part, or for the nearest place
+// where the line isn't behind a block or on top of another signal.
+export function grabPart(
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+  id: string,
+  shown: Route,
+  part: number
+) {
+  const wires = wiresOf(nodes, edges)
+  const wire = wires.find((item) => item.id === id)
+  if (!wire) return
+  const { net, from, to } = wire
+  const boxes = boxesOf(nodes)
+  const placed = stubsOf(wires)
+  for (const other of wires) {
+    if (other === wire || !other.route) continue
+    const points = pointsOf(other.from, other.to, other.route)
+    placed.push(...segmentsOf(other.net, points))
+  }
+
+  // The parts at the pins stay where they are, so those get a new part next to
+  // them: with a few places for the part in between.
+  const isFirst = part === 0
+  const isLast = part === shown.length + 1
+  const isStraight = shown.length === 1 && from.y === to.y
+  const index = isFirst ? 1 : isLast ? shown.length : part - 1
+  const bases: Route[] = []
+  if (!isFirst && !isLast) bases.push(shown)
+  for (let lane = 0; lane < 6 && (isFirst || isLast); lane++) {
+    const start = from.x + STUB + lane * LANE
+    const end = to.x - STUB - lane * LANE
+    if (isStraight) bases.push([start, from.y, end])
+    else if (isFirst) bases.push([start, from.y, ...shown])
+    else bases.push([...shown, to.y, end])
+  }
+  const at = isStraight ? 1 : index
+  const level = [
+    ...(at % 2 ? [from.y, to.y] : []),
+    ...bases.flatMap((base) => [base[at - 2], base[at + 2]]),
+  ].filter((value) => value !== undefined)
+
+  let last: Route | undefined
+  return (value: number, isDone = false) => {
+    const magnet = level.find((item) => Math.abs(item - value) <= MAGNET)
+    const start = magnet ?? Math.round(value)
+    let found: Route | undefined
+    for (const mustBeClean of [true, false]) {
+      for (let step = 0; step <= 2 * MAX_SEARCH && !found; step++) {
+        for (const base of bases) {
+          const route = [...base]
+          route[at] = start + Math.ceil(step / 2) * (step % 2 ? 1 : -1)
+          const cost = costOf(net, pointsOf(from, to, route), placed, boxes)
+          if (cost?.isBlocked || (mustBeClean && !cost?.isClean)) continue
+          found = route
+          break
+        }
+      }
+    }
+    last = found ?? last
+    return last && isDone ? tidy(from, to, last) : last
+  }
+}
+
+// Lines that were moved by hand go along when both of their blocks move.
+export function moveRoutes<
+  T extends Pick<FlowEdge, "source" | "target" | "data">,
+>(before: FlowNode[], nodes: FlowNode[], edges: T[]): T[] {
+  if (!edges.some(({ data }) => data?.route)) return edges
+  const old = new Map(before.map(({ id, position }) => [id, position]))
+  const moves = new Map<string, XYPosition>()
+  for (const { id, position } of nodes) {
+    const last = old.get(id)
+    if (!last || (last.x === position.x && last.y === position.y)) continue
+    moves.set(id, { x: position.x - last.x, y: position.y - last.y })
+  }
+  if (moves.size < 2) return edges
+  return edges.map((edge) => {
+    const route = edge.data?.route
+    const move = moves.get(edge.source)
+    const other = moves.get(edge.target)
+    if (!isRoute(route) || move?.x !== other?.x || move?.y !== other?.y) {
+      return edge
+    }
+    if (!move) return edge
+    return {
+      ...edge,
+      data: {
+        ...edge.data,
+        route: route.map(
+          (value, index) => value + (index % 2 ? move.y : move.x)
+        ),
+      },
+    }
+  })
 }
 
 // An SVG path through the points, with rounded corners.

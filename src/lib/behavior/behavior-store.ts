@@ -23,6 +23,8 @@ import {
   type Bench,
   type Trigger,
 } from "@/lib/behavior/trigger"
+import { keepApart } from "@/lib/flow/flow-layout"
+import { moveRoutes, type Route } from "@/lib/flow/flow-wires"
 import { readVcd, type Vcd } from "@/lib/waves/vcd"
 
 // The module that is open in the Behavior Inspector, with the triggers around it
@@ -208,7 +210,8 @@ export function nodesOf({
 export function changeNodes(changes: NodeChangeset<FlowNode>) {
   const { bench } = behavior
   if (!bench) return
-  const nodes = changes.applyTo(nodesOf(behavior))
+  const before = nodesOf(behavior)
+  const nodes = keepApart<FlowNode>(before, changes.applyTo(before))
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const isMoved = (id: string, { x, y }: XYPosition) => {
     const position = byId.get(id)?.position
@@ -231,6 +234,7 @@ export function changeNodes(changes: NodeChangeset<FlowNode>) {
       ...trigger,
       position: byId.get(trigger.id)?.position ?? trigger.position,
     })),
+    edges: moveRoutes(before, nodes, bench.edges),
   })
 }
 
@@ -262,6 +266,24 @@ export function connect({
   const id = crypto.randomUUID()
   const edge = { id, source, sourceHandle, target, targetHandle }
   changeBench({ edges: [...bench.edges, edge] })
+}
+
+// Without a route the line finds its own way again.
+export function setRoute(id: string, route?: Route) {
+  const { bench } = behavior
+  if (!bench) return
+  change({
+    edges: bench.edges.map((edge) =>
+      edge.id === id ? { ...edge, data: route && { route } } : edge
+    ),
+  })
+}
+
+export function clearRoutes() {
+  const { bench } = behavior
+  if (bench) {
+    change({ edges: bench.edges.map((edge) => ({ ...edge, data: undefined })) })
+  }
 }
 
 export const showNotice = (notice?: string) => update({ notice })

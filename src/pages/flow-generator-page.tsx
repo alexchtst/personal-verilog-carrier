@@ -2,15 +2,17 @@ import * as React from "react"
 import { useParams } from "@tanstack/react-router"
 import {
   Background,
+  ControlButton,
   Controls,
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useReactFlow,
   type EdgeTypes,
   type NodeTypes,
 } from "@xyflow/react"
-import { ScanEyeIcon } from "lucide-react"
+import { RouteIcon, ScanEyeIcon } from "lucide-react"
 
 import { InspectPanel } from "@/components/flow/flow-inspect-panel"
 import { FlowInternals } from "@/components/flow/flow-internals"
@@ -35,16 +37,20 @@ import {
   addModule,
   changeEdges,
   changeNodes,
+  clearRoutes,
   connect,
   flushDesign,
   loadProject,
   openDesign,
   setInspecting,
+  setRoute,
   setVisibleCenter,
   showNotice,
   toggleProbe,
   useFlow,
 } from "@/lib/flow/flow-store"
+import { GRID } from "@/lib/flow/flow-layout"
+import { WireEditContext } from "@/lib/flow/flow-wire-edit"
 import { routeWires } from "@/lib/flow/flow-wires"
 import { NotFoundPage } from "@/pages/not-found-page"
 
@@ -181,7 +187,14 @@ function Canvas({
   inspecting: boolean
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
-  const { screenToFlowPosition } = useReactFlow()
+  const { fitView, screenToFlowPosition } = useReactFlow()
+  // Once every block has its size, or only the first one would be in view. Not
+  // for the first block of an empty design, that stays where it's dropped.
+  const isMeasured = useNodesInitialized()
+  const [mustFit] = React.useState(design.nodes.length > 0)
+  React.useEffect(() => {
+    if (isMeasured && mustFit) fitView({ maxZoom: 1 })
+  }, [isMeasured, mustFit, fitView])
   const routes = routeWires(design.nodes, design.edges)
   const { edges, probes } = design
   // Only new when the signals change, not while a block is dragged.
@@ -193,11 +206,16 @@ function Canvas({
         signals.has(probeKey(signalOf(edges, { node, scope: "", name }))),
     }
   }, [edges, probes, inspecting])
+  // While inspecting, a click on a line has another meaning.
+  const wireEdit = inspecting
+    ? undefined
+    : { nodes: design.nodes, edges, onRoute: setRoute }
   const wires = edges.map((edge): WireEdge => ({
     ...edge,
     type: "wire",
     data: {
-      points: routes.get(edge.id),
+      route: routes.get(edge.id),
+      isCustom: !!edge.data?.route,
       isInspected: inspect.isInspected(
         edge.source,
         edge.sourceHandle ?? PORT_HANDLE
@@ -238,82 +256,95 @@ function Canvas({
     >
       <PrimaryClockContext value={clockGenerators(design).at(0)?.id}>
         <InspectContext value={inspect}>
-          <ReactFlow
-            nodes={design.nodes}
-            edges={wires}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodesChange={changeNodes}
-            onEdgesChange={changeEdges}
-            onConnect={connect}
-            isValidConnection={(connection) =>
-              !connectionProblem(design, {
-                ...connection,
-                sourceHandle: connection.sourceHandle ?? null,
-                targetHandle: connection.targetHandle ?? null,
-              })
-            }
-            onConnectStart={() => showNotice()}
-            onNodeClick={() => showNotice()}
-            onEdgeClick={(_, { source, sourceHandle }) => {
-              if (!inspecting) return
-              const name = sourceHandle ?? PORT_HANDLE
-              toggleProbe({ node: source, scope: "", name })
-            }}
-            // Otherwise the Delete key would remove the line that was clicked.
-            elementsSelectable={!inspecting}
-            onPaneClick={() => showNotice()}
-            // Says why a connection was refused.
-            onConnectEnd={(_, { isValid, fromHandle, toHandle }) => {
-              if (isValid || !fromHandle || !toHandle) return
-              if (fromHandle.type === toHandle.type) {
-                showNotice(
-                  fromHandle.type === "source"
-                    ? "Both of these drive a signal. Connect an output to an input."
-                    : "Neither of these drives a signal. Connect an output to an input."
-                )
-                return
-              }
-              const [source, target] =
-                fromHandle.type === "source"
-                  ? [fromHandle, toHandle]
-                  : [toHandle, fromHandle]
-              showNotice(
-                connectionProblem(design, {
-                  source: source.nodeId,
-                  sourceHandle: source.id ?? null,
-                  target: target.nodeId,
-                  targetHandle: target.id ?? null,
+          <WireEditContext value={wireEdit}>
+            <ReactFlow
+              nodes={design.nodes}
+              edges={wires}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              onNodesChange={changeNodes}
+              onEdgesChange={changeEdges}
+              onConnect={connect}
+              isValidConnection={(connection) =>
+                !connectionProblem(design, {
+                  ...connection,
+                  sourceHandle: connection.sourceHandle ?? null,
+                  targetHandle: connection.targetHandle ?? null,
                 })
-              )
-            }}
-            deleteKeyCode={["Backspace", "Delete"]}
-            // Lines stay behind the blocks, also when a block is selected.
-            zIndexMode="manual"
-            fitView
-            fitViewOptions={{ maxZoom: 1 }}
-            minZoom={0.1}
-          >
-            <Background />
-            <Controls showInteractive={false} className="m-3" />
-            {notice && (
-              <Panel
-                position="bottom-center"
-                role="status"
-                className="m-3 max-h-40 max-w-md overflow-y-auto rounded-lg border bg-popover px-3 py-2 text-sm whitespace-pre-wrap text-popover-foreground shadow-sm"
-              >
-                {notice}
-              </Panel>
-            )}
-            {design.nodes.length === 0 && (
-              <Panel
-                position="top-center"
-                className="m-3 text-sm leading-7 text-muted-foreground"
-              >
-                Drag modules from the sidebar to here, or click them.
-              </Panel>
-            )}
-          </ReactFlow>
+              }
+              onConnectStart={() => showNotice()}
+              onNodeClick={() => showNotice()}
+              onEdgeClick={(_, { source, sourceHandle }) => {
+                if (!inspecting) return
+                const name = sourceHandle ?? PORT_HANDLE
+                toggleProbe({ node: source, scope: "", name })
+              }}
+              // Otherwise the Delete key would remove the line that was clicked.
+              elementsSelectable={!inspecting}
+              onPaneClick={() => showNotice()}
+              // Says why a connection was refused.
+              onConnectEnd={(_, { isValid, fromHandle, toHandle }) => {
+                if (isValid || !fromHandle || !toHandle) return
+                if (fromHandle.type === toHandle.type) {
+                  showNotice(
+                    fromHandle.type === "source"
+                      ? "Both of these drive a signal. Connect an output to an input."
+                      : "Neither of these drives a signal. Connect an output to an input."
+                  )
+                  return
+                }
+                const [source, target] =
+                  fromHandle.type === "source"
+                    ? [fromHandle, toHandle]
+                    : [toHandle, fromHandle]
+                showNotice(
+                  connectionProblem(design, {
+                    source: source.nodeId,
+                    sourceHandle: source.id ?? null,
+                    target: target.nodeId,
+                    targetHandle: target.id ?? null,
+                  })
+                )
+              }}
+              deleteKeyCode={["Backspace", "Delete"]}
+              // Lines stay behind the blocks, also when a block is selected.
+              zIndexMode="manual"
+              snapToGrid
+              snapGrid={GRID}
+              fitViewOptions={{ maxZoom: 1 }}
+              minZoom={0.1}
+            >
+              <Background />
+              <Controls showInteractive={false} className="m-3">
+                {edges.some(({ data }) => data?.route) && (
+                  <ControlButton
+                    title="Automatic paths for all lines"
+                    aria-label="Automatic paths for all lines"
+                    onClick={clearRoutes}
+                  >
+                    <RouteIcon className="fill-none!" />
+                  </ControlButton>
+                )}
+              </Controls>
+              {notice && (
+                <Panel
+                  position="bottom-center"
+                  role="status"
+                  className="m-3 max-h-40 max-w-md overflow-y-auto rounded-lg border bg-popover px-3 py-2 text-sm whitespace-pre-wrap text-popover-foreground shadow-sm"
+                >
+                  {notice}
+                </Panel>
+              )}
+              {design.nodes.length === 0 && (
+                <Panel
+                  position="top-center"
+                  className="m-3 text-sm leading-7 text-muted-foreground"
+                >
+                  Drag modules from the sidebar to here, or click them.
+                </Panel>
+              )}
+            </ReactFlow>
+          </WireEditContext>
         </InspectContext>
       </PrimaryClockContext>
     </div>

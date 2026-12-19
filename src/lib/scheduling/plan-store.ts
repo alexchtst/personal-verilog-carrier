@@ -7,6 +7,7 @@ import type {
 } from "@xyflow/react"
 
 import { errorMessage, filesApi } from "@/lib/project/files-api"
+import { keepApart } from "@/lib/flow/flow-layout"
 import {
   completePlan,
   hasFlow,
@@ -341,8 +342,9 @@ export function nodesOf(
 export function changeNodes(changes: NodeChangeset<StepNode>) {
   const { plan } = state
   if (!plan) return
+  const before = nodesOf(state)
   const nodes = new Map(
-    changes.applyTo(nodesOf(state)).map((node) => [node.id, node])
+    keepApart(before, changes.applyTo(before)).map((node) => [node.id, node])
   )
   update({
     measured: Object.fromEntries(
