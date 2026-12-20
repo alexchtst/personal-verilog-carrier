@@ -26,6 +26,7 @@ import { useFlow } from "@/lib/flow/flow-store"
 import {
   clockNames,
   freeInputs,
+  portsOf,
   triggerVerilog,
   type Bench,
   type Trigger,
@@ -44,7 +45,7 @@ export function TriggerPanel({
   info: ModuleInfo
   bench: Bench
 }) {
-  const { modules } = useFlow()
+  const { modules, root = "" } = useFlow()
   const { id, name, code } = trigger
   const isCode = code !== undefined
   const [tab, setTab] = React.useState<(typeof tabs)[number]>(
@@ -141,6 +142,14 @@ export function TriggerPanel({
                   !trigger.outputs.some((item) => item.name === port.name)
               )}
               clocks={clocks}
+              signals={[
+                ...info.ports.filter(({ direction }) => direction === "output"),
+                ...bench.triggers
+                  .filter((item) => item.id !== id)
+                  .flatMap((item) => portsOf(item, clocks))
+                  .filter(({ direction }) => direction === "output"),
+              ]}
+              root={root}
               errors={errors}
               onChange={(outputs) => changeTrigger(id, { outputs })}
             />

@@ -28,5 +28,17 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Not used anymore, can be removed with these lines.
+  "exclude": [
+    "src/components/docs",
+    "src/components/scheduling",
+    "src/hooks/use-plan-page.ts",
+    "src/lib/docs",
+    "src/lib/scheduling",
+    "src/pages/doc-page.tsx",
+    "src/pages/done-evaluation-page.tsx",
+    "src/pages/pdse-page.tsx",
+    "src/pages/plan-page.tsx"
+  ]
 }

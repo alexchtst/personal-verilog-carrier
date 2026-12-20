@@ -6,15 +6,12 @@ import {
 
 import { AppLayout } from "@/layouts/app-layout"
 import { BehaviorPage } from "@/pages/behavior-page"
-import { DocPage } from "@/pages/doc-page"
-import { DoneEvaluationPage } from "@/pages/done-evaluation-page"
 import { FlowGeneratorPage } from "@/pages/flow-generator-page"
 import { HomePage } from "@/pages/home-page"
 import { ImportantNotesPage } from "@/pages/important-notes-page"
 import { MemoryGeneratorPage } from "@/pages/memory-generator-page"
 import { NotFoundPage } from "@/pages/not-found-page"
-import { PlanPage } from "@/pages/plan-page"
-import { PdsePage } from "@/pages/pdse-page"
+import { NotesPage } from "@/pages/notes-page"
 import { ProjectPage } from "@/pages/project-page"
 
 const rootRoute = createRootRoute({
@@ -33,20 +30,6 @@ const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/project/$id",
   component: ProjectPage,
-})
-
-// Matches /docs-axi4-protocol, etc.
-const docRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/docs-{$docId}",
-  component: DocPage,
-})
-
-// One module of it: /docs-async-fifo/module/write_pointer.
-const docModuleRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/docs-{$docId}/module/$module",
-  component: DocPage,
 })
 
 // Matches /project/riscv-core/memory-generator and .../memory-generator/counter.
@@ -85,31 +68,17 @@ const behaviorRoute = createRoute({
   component: BehaviorPage,
 })
 
-// Matches /project/riscv-core/scheduling and .../scheduling/status/<step>. The
-// sections are in plan-view.ts.
-const schedulingRoute = createRoute({
+// The line notes of a project: /project/riscv-core/notes.
+const notesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/project/$id/scheduling/{-$section}/{-$step}",
-  component: PlanPage,
+  path: "/project/$id/notes",
+  component: NotesPage,
 })
 
 const importantNotesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/important-notes",
   component: ImportantNotesPage,
-})
-
-const doneEvaluationRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/done-evaluation",
-  component: DoneEvaluationPage,
-})
-
-// All projects, or the report of one: /pdse/riscv-core.
-const pdseRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/pdse/{-$project}",
-  component: PdsePage,
 })
 
 export const router = createRouter({
@@ -121,12 +90,8 @@ export const router = createRouter({
     flowInternalsRoute,
     flowRunRoute,
     behaviorRoute,
-    schedulingRoute,
-    docRoute,
-    docModuleRoute,
+    notesRoute,
     importantNotesRoute,
-    doneEvaluationRoute,
-    pdseRoute,
   ]),
 })
 

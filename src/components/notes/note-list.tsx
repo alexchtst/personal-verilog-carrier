@@ -2,8 +2,10 @@ import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { ArrowUpRightIcon } from "lucide-react"
 
+import { ExportNotes } from "@/components/notes/export-notes"
 import { NoteCard } from "@/components/notes/note-card"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { errorMessage, filesApi } from "@/lib/project/files-api"
 import {
   deleteNote,
@@ -14,12 +16,17 @@ import {
   setReveal,
   useLineNotes,
 } from "@/lib/notes/line-notes"
-import { filledLines, findPlace, type LineNote } from "@/lib/notes/note-places"
+import {
+  filledLines,
+  findPlace,
+  kindNames,
+  noteKinds,
+  type LineNote,
+  type NoteKind,
+} from "@/lib/notes/note-places"
 import { openFile, useOpenFiles } from "@/lib/project/open-files"
-import { usePlanView } from "@/lib/scheduling/plan-view"
 
-// The line notes of the project, per file: the Notes section of Scheduling. The
-// sidebar searches in them and chooses a kind.
+// The line notes of the project, per file, with a search and a filter by kind.
 export function NoteList({
   projectId,
   root,
@@ -28,7 +35,8 @@ export function NoteList({
   root: string
 }) {
   const { root: loadedRoot, files, error, unreadable } = useLineNotes()
-  const { query, filter } = usePlanView("notes")
+  const [query, setQuery] = React.useState("")
+  const [filter, setFilter] = React.useState<NoteKind | "all">("all")
   const [loaded, setLoaded] = React.useState(false)
 
   React.useEffect(() => {
@@ -41,6 +49,15 @@ export function NoteList({
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const paths = loadedRoot === root ? Object.keys(files).sort() : []
+  const all = paths.flatMap((path) => files[path])
+  const kinds = [
+    { kind: "all" as const, name: "All", count: all.length },
+    ...noteKinds.map((kind) => ({
+      kind,
+      name: kindNames[kind],
+      count: all.filter((note) => note.kind === kind).length,
+    })),
+  ]
   const found = paths.flatMap((path) => {
     const notes = files[path].filter(({ kind, text, code }) => {
       if (filter !== "all" && filter !== kind) return false
@@ -52,13 +69,43 @@ export function NoteList({
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6">
-      <div className="grid gap-1">
-        <h1 className="text-lg font-medium">Notes</h1>
-        <p className="text-sm text-muted-foreground">
-          Written next to the code: click beside a line number in the editor to
-          add one.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-1">
+          <h1 className="text-lg font-medium">Notes</h1>
+          <p className="text-sm text-muted-foreground">
+            Written next to the code: click beside a line number in the editor
+            to add one.
+          </p>
+        </div>
+        {all.length > 0 && <ExportNotes root={root} />}
       </div>
+      {all.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search notes, code or files..."
+            aria-label="Search notes, code or files"
+            className="w-full sm:w-72"
+          />
+          <div role="group" aria-label="Kind" className="flex flex-wrap gap-1">
+            {kinds.map(({ kind, name, count }) => (
+              <Button
+                key={kind}
+                size="sm"
+                variant={kind === filter ? "secondary" : "ghost"}
+                aria-pressed={kind === filter}
+                onClick={() => setFilter(kind)}
+              >
+                {name}
+                <span className="text-muted-foreground tabular-nums">
+                  {count}
+                </span>
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       {error && (
         <div
           role="alert"

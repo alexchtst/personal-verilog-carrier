@@ -23,7 +23,7 @@ export function NavProjects({
   const { pathname } = useLocation()
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-      <SidebarGroupLabel>Pinned & Recent</SidebarGroupLabel>
+      <SidebarGroupLabel>Pinned</SidebarGroupLabel>
       <SidebarMenu>
         {projects.map((item) => (
           <SidebarMenuItem key={item.name}>

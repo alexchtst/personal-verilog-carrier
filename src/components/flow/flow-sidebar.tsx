@@ -13,17 +13,14 @@ import {
 import { DesignItem } from "@/components/flow/flow-design-item"
 import { NameForm } from "@/components/common/name-form"
 import { NavLink } from "@/components/common/nav-link"
-import {
-  NewTestbench,
-  TestbenchMenu,
-} from "@/components/testbench/testbench-menu"
+import { SimDialog, type SimRequest } from "@/components/testbench/sim-dialog"
+import { NewTestbench } from "@/components/testbench/testbench-menu"
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
   Sidebar,
   SidebarContent,
@@ -57,12 +54,13 @@ export function FlowSidebar({ project }: { project: Entry }) {
   const navigate = useNavigate()
   const { design: openName, block, run } = useParams({ strict: false })
   const { setOpenMobile } = useSidebar()
+  const [request, setRequest] = React.useState<SimRequest>()
   const { design, designs, testbenches, runs, modules, loading, modulesError } =
     useFlow()
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [naming, setNaming] = React.useState(false)
   const [error, setError] = React.useState("")
-  const path = entryPath("projects", project.id)
+  const path = entryPath(project.id)
   // Not while the page shows the inside of a block or a simulation.
   const canAdd = !!design && !block && !run
 
@@ -187,25 +185,26 @@ export function FlowSidebar({ project }: { project: Entry }) {
           <SidebarGroup>
             <SidebarGroupLabel>Simulation</SidebarGroupLabel>
             {root && (
-              <TestbenchMenu
-                root={root}
-                projectId={project.id}
-                onSaved={async (module) => {
-                  await loadProject(root)
-                  addModule(module)
-                }}
-              >
-                <DropdownMenuTrigger
-                  render={
-                    <SidebarGroupAction title="New Memory Reader or Data Streamer" />
-                  }
+              <>
+                <SidebarGroupAction
+                  title="New Stimulus"
+                  onClick={() => setRequest("new")}
                 >
                   <PlusIcon />
-                  <span className="sr-only">
-                    New Memory Reader or Data Streamer
-                  </span>
-                </DropdownMenuTrigger>
-              </TestbenchMenu>
+                  <span className="sr-only">New Stimulus</span>
+                </SidebarGroupAction>
+                <SimDialog
+                  request={request}
+                  root={root}
+                  projectId={project.id}
+                  onClose={() => setRequest(undefined)}
+                  onSaved={async (module) => {
+                    setRequest(undefined)
+                    await loadProject(root)
+                    addModule(module)
+                  }}
+                />
+              </>
             )}
             <SidebarGroupContent>
               <SidebarMenu>

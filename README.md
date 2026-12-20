@@ -1,8 +1,9 @@
 # personal-verilog-carier
 
 A personal web app for the front end of IC design in Verilog: edit RTL, generate
-memories, connect modules, simulate them and plan the work. It runs on your own
-computer and works with the files of your projects directly on disk.
+memories, connect modules, simulate them, follow signals and take the project to
+Vivado. It runs on your own computer and works with the files of your projects
+directly on disk.
 
 ## Features
 
@@ -13,19 +14,22 @@ computer and works with the files of your projects directly on disk.
 - **Memory Generator**: `.mem` files from patterns and formulas, with a report.
 - **Flow Generator**: connect modules on a canvas, run the design and look at the
   result as waves or as a table per clock cycle.
-- **Testbench**: modules for `tb` that read a `.mem` file (`sim_mod_…`) or drive
-  inputs (`sim_trig_…`), a canvas that connects them to the design and becomes
-  `tb/<name>.v`, and Summon in the editor, which adds `spi_burst` as `uut_sb`.
-- **Behavior Inspector**: simulate one module with your own trigger and see all of
-  its internal signals.
-- **Scheduling**: flowcharts of the process with sub workflows, a calendar with
-  drag and drop, the status of every step, and notes next to the code.
-- **Technical Documentation**: every module explained as Problem, Works and Test, in
-  Markdown files. Ports, code and simulation results can be taken from a project.
-- **Home**: warnings, the nearest deadlines and other notes of all ongoing projects.
-- **Important Notes, Done Evaluation and PDSE**: the important notes of every project,
-  what is done with its result and obstacles, and a report with an evaluation per
-  project.
+- **Testbench**: Stimulus modules for `tb` (`sim_trig_…`), a canvas that connects
+  them to the design and becomes `tb/<name>.v`, and Summon in the editor, which adds
+  `spi_burst` as `uut_sb`.
+- **Stimulus**: inputs get constants, counters, lists, random values, pulses or the
+  words of a `.mem` file, with valid and ready. They start at a cycle or when a signal
+  changes, like a state that becomes 2, and can pause.
+- **Behavior Inspector**: simulate one module with such a stimulus and see all of its
+  internal signals. Double-click a signal to see where its value comes from in the code.
+- **Waves**: search, pin, group and reorder signals, jump to the next change, and
+  measure cycles between two markers.
+- **Export to Vivado**: writes `scripts/vivado_project.tcl`, which makes a Vivado
+  project in `vivado/pvc` with the sources, testbenches, memory files and constraints.
+  The files stay where they are, and running it again adds the new ones.
+- **Notes**: notes next to the code, with a list per project that becomes
+  `NOTES/README.md` and `NOTES/NOTES.pdf`.
+- **Home**: warnings and other notes of all ongoing projects.
 
 ## Getting started
 
@@ -34,6 +38,8 @@ You need:
 - [Node.js](https://nodejs.org) 22.12 or newer
 - [Icarus Verilog](https://steveicarus.github.io/iverilog/) (`iverilog` and `vvp`),
   only for checking and simulating
+- Chrome, Chromium or Edge, only for the PDF of the notes
+- Vivado, only for running the exported script
 
 ```sh
 npm install
@@ -136,23 +142,22 @@ can't: stop the service first.
 ```
 
 `components/` and `lib/` use the same names for a feature: `project`, `memory`,
-`flow`, `testbench`, `behavior`, `waves`, `scheduling`, `notes`, `docs` and `overview` (the pages
-about all projects).
+`flow`, `testbench`, `behavior`, `waves`, `notes` and `overview` (all projects).
 
 ## Where your data is
 
 The list of projects and the theme are in the browser's local storage. Everything
 else is in the folder of the project itself, not in this repository:
 
-| Folder      | Contents                                    |
-| ----------- | ------------------------------------------- |
-| `rtl`, `tb` | Verilog sources and testbenches             |
-| `memory`    | Generated memory files                      |
-| `flow`      | Designs and runs of the Flow Generator      |
-| `behavior`  | Setups and runs of the Behavior Inspector   |
-| `plan`      | Workflows and schedule                      |
-| `notes`     | Notes next to the code, one file per source |
-| `.chkpt`    | Checkpoints                                 |
-
-Technical documentation is in the folder that you choose for it, with one Markdown
-file per module.
+| Folder        | Contents                                    |
+| ------------- | ------------------------------------------- |
+| `rtl`, `tb`   | Verilog sources and testbenches             |
+| `memory`      | Generated memory files                      |
+| `constraints` | Your `.xdc` files, for Vivado               |
+| `flow`        | Designs and runs of the Flow Generator      |
+| `behavior`    | Setups and runs of the Behavior Inspector   |
+| `notes`       | Notes next to the code, one file per source |
+| `NOTES`       | The README and PDF made from the notes      |
+| `scripts`     | `vivado_project.tcl`                        |
+| `vivado/pvc`  | The Vivado project that the script makes    |
+| `.chkpt`      | Checkpoints                                 |

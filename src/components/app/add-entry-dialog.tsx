@@ -14,55 +14,40 @@ import {
   projectNameError,
   useEntries,
   useProjectsFull,
-  type EntryKind,
 } from "@/lib/project/entries"
 
-const text = {
-  projects: { title: "Add Project", placeholder: "e.g. riscv-core" },
-  docs: { title: "Add Tech Documentation", placeholder: "e.g. AXI4 Protocol" },
-}
-
 export function AddEntryDialog({
-  kind,
   open,
   onOpenChange,
 }: {
-  kind: EntryKind
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
   const navigate = useNavigate()
   const { setOpenMobile } = useSidebar()
-  const projects = useEntries("projects")
+  const projects = useEntries()
   const projectsFull = useProjectsFull()
-  const isProject = kind === "projects"
 
   function handleSubmit(name: string) {
-    const entry = addEntry(kind, name)
+    const entry = addEntry(name)
     if (!entry) return
     onOpenChange(false)
     setOpenMobile(false)
-    navigate({ to: entryPath(kind, entry.id) })
+    navigate({ to: entryPath(entry.id) })
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{text[kind].title}</DialogTitle>
+          <DialogTitle>Add Project</DialogTitle>
         </DialogHeader>
         <NameForm
-          placeholder={text[kind].placeholder}
-          getError={
-            isProject ? (name) => projectNameError(name, projects) : undefined
-          }
-          getHint={
-            isProject
-              ? (name) => `URL: /project/${name || "project-name"}`
-              : undefined
-          }
+          placeholder="e.g. riscv-core"
+          getError={(name) => projectNameError(name, projects)}
+          getHint={(name) => `URL: /project/${name || "project-name"}`}
           // Can become full while the dialog is open, from another tab.
-          disabled={isProject && projectsFull}
+          disabled={projectsFull}
           onSubmit={handleSubmit}
           onCancel={() => onOpenChange(false)}
         />

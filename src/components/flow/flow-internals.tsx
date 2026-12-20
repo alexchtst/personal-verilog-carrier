@@ -69,7 +69,7 @@ export function FlowInternals({
           nativeButton={false}
           render={
             <NavLink
-              url={`${entryPath("projects", projectId)}/flow-generator/${designName}`}
+              url={`${entryPath(projectId)}/flow-generator/${designName}`}
             />
           }
         >

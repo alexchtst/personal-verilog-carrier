@@ -129,7 +129,7 @@ function Tree(props: TreeProps) {
 function File({ node, root, projectId }: TreeProps) {
   const { active } = useOpenFiles(root)
   const { setOpenMobile } = useSidebar()
-  const isMarked = useEntries("projects")
+  const isMarked = useEntries()
     .find(({ id }) => id === projectId)
     ?.headers?.includes(node.path)
   const name = fileName(node.path)
@@ -201,7 +201,7 @@ function Folder({ node, files, root, projectId }: TreeProps) {
                   onCreated={() => setOpen(true)}
                 >
                   <DropdownMenuTrigger
-                    title="Memory Reader, Data Streamer or Testbench"
+                    title="Stimulus or Testbench Canvas"
                     aria-label="Make something for tb"
                     className={actionClass}
                   >

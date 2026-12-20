@@ -33,7 +33,7 @@ export function FlowRun({
   const summary = runs.find((item) => item.run === run) // has the latest name
   const [result, setResult] = React.useState<RunResult & { vcd?: Vcd }>()
   const [error, setError] = React.useState("")
-  const path = `${entryPath("projects", projectId)}/flow-generator/${designName}`
+  const path = `${entryPath(projectId)}/flow-generator/${designName}`
 
   React.useEffect(() => {
     let isCurrent = true

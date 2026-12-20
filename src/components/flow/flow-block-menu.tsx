@@ -51,7 +51,7 @@ export function BlockMenu({ id, data }: BlockProps) {
   const [dialog, setDialog] = React.useState<"delete" | "settings">()
   // Keeps the content in place while the dialog animates out.
   const [shown, setShown] = React.useState<"delete" | "settings">("settings")
-  const path = `${entryPath("projects", projectId)}/flow-generator/${design}`
+  const path = `${entryPath(projectId)}/flow-generator/${design}`
   const { root, modules } = useFlow()
   const [request, setRequest] = React.useState<SimRequest>()
   const info = modules.find(({ name }) => name === data.module)

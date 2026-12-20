@@ -50,7 +50,7 @@ export function BehaviorSidebar({ project }: { project: Entry }) {
   const { rootFolder: root } = project
   const { module: openName, view } = useParams({ strict: false })
   const { modules, loading, modulesError } = useFlow()
-  const path = entryPath("projects", project.id)
+  const path = entryPath(project.id)
   const own = modules.filter(({ builtIn, testbench }) => !builtIn && !testbench)
   const openView = viewOf(view)
 

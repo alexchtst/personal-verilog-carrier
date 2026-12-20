@@ -16,10 +16,8 @@ import {
   GalleryVerticalEndIcon,
   TerminalSquareIcon,
   FlagIcon,
-  BookOpenIcon,
   StickyNoteIcon,
-  ClipboardCheckIcon,
-  ListChecksIcon,
+  CircleCheckIcon,
 } from "lucide-react"
 
 const data = {
@@ -42,10 +40,10 @@ const data = {
       isActive: true,
     },
     {
-      title: "Technical Documentation",
+      title: "Finished",
       url: "#",
-      icon: <BookOpenIcon />,
-      isActive: true,
+      icon: <CircleCheckIcon />,
+      isActive: false,
     },
   ],
   pinned: [
@@ -54,54 +52,29 @@ const data = {
       url: "/important-notes",
       icon: <StickyNoteIcon />,
     },
-    {
-      name: "Done Evaluation",
-      url: "/done-evaluation",
-      icon: <ClipboardCheckIcon />,
-    },
-    {
-      name: "PDSE",
-      url: "/pdse",
-      icon: <ListChecksIcon />,
-    },
   ],
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  // Finished projects move to the PDSE page.
-  const projects = useEntries("projects")
-    .filter((project) => !project.done)
-    .map((project) => ({
-      title: project.name,
-      url: entryPath("projects", project.id),
-      priority: project.priority,
-      icon: <TerminalSquareIcon />,
-    }))
-  const docs = useEntries("docs").map((doc) => ({
-    title: doc.name,
-    url: entryPath("docs", doc.id),
-    priority: doc.priority,
-    icon: <BookOpenIcon />,
-  }))
-  const all = [...projects, ...docs]
+  const entries = useEntries()
+  const items = (list: typeof entries) =>
+    list.map(({ id, name }) => ({ title: name, url: entryPath(id) }))
+  const ongoing = entries.filter((project) => !project.done)
+  const finished = entries.filter((project) => project.done)
 
-  const [projectsMenu, prioritiesMenu, docsMenu] = data.navMain
+  const [projectsMenu, prioritiesMenu, finishedMenu] = data.navMain
   const navMain = [
     {
       ...projectsMenu,
       emptyText: "No projects yet",
-      items: projects.map(({ title, url }) => ({ title, url })),
+      items: items(ongoing),
     },
     {
       ...prioritiesMenu,
       emptyText: "No priorities yet",
-      items: all.filter((entry) => entry.priority),
+      items: items(ongoing.filter((project) => project.priority)),
     },
-    {
-      ...docsMenu,
-      emptyText: "No documentation yet",
-      items: docs.map(({ title, url }) => ({ title, url })),
-    },
+    ...(finished.length ? [{ ...finishedMenu, items: items(finished) }] : []),
   ]
 
   return (

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { ActivityIcon, MemoryStickIcon, WorkflowIcon } from "lucide-react"
+import { ActivityIcon, WorkflowIcon } from "lucide-react"
 
 import { NameForm } from "@/components/common/name-form"
 import { SimDialog, type SimRequest } from "@/components/testbench/sim-dialog"
@@ -21,18 +21,15 @@ import { errorMessage } from "@/lib/project/files-api"
 import { openFile } from "@/lib/project/open-files"
 import { moduleNameError } from "@/lib/project/verilog"
 
-// What the app can make for tb. `children` is the trigger of the menu. Without
-// `onSaved` a new part is opened in the editor, and a testbench can be made too.
+// What the app can make for tb. `children` is the trigger of the menu.
 export function TestbenchMenu({
   root,
   projectId,
-  onSaved,
   onCreated,
   children,
 }: {
   root: string
   projectId: string
-  onSaved?: (module: string) => void
   onCreated?: () => void // a file in tb
   children: React.ReactNode
 }) {
@@ -44,20 +41,14 @@ export function TestbenchMenu({
       <DropdownMenu>
         {children}
         <DropdownMenuContent className="w-fit" align="start">
-          <DropdownMenuItem onClick={() => setRequest({ kind: "memory" })}>
-            <MemoryStickIcon />
-            Memory Reader
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setRequest({ kind: "trigger" })}>
+          <DropdownMenuItem onClick={() => setRequest("new")}>
             <ActivityIcon />
-            Data Streamer
+            Stimulus
           </DropdownMenuItem>
-          {!onSaved && (
-            <DropdownMenuItem onClick={() => setNaming(true)}>
-              <WorkflowIcon />
-              Testbench Canvas
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem onClick={() => setNaming(true)}>
+            <WorkflowIcon />
+            Testbench Canvas
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <SimDialog
@@ -65,11 +56,10 @@ export function TestbenchMenu({
         root={root}
         projectId={projectId}
         onClose={() => setRequest(undefined)}
-        onSaved={(module, path) => {
+        onSaved={(_, path) => {
           setRequest(undefined)
           onCreated?.()
-          if (onSaved) onSaved(module)
-          else openFile(root, path)
+          openFile(root, path)
         }}
       />
       <NewTestbench

@@ -6,7 +6,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useCurrentEntry } from "@/hooks/use-current-entry"
 import { addProjectFiles, entryPath } from "@/lib/project/entries"
-import { memoryFolders, nameError, withoutMemoryExtension } from "@/lib/project/files"
+import {
+  memoryFolders,
+  nameError,
+  withoutMemoryExtension,
+} from "@/lib/project/files"
 import { errorMessage, filesApi } from "@/lib/project/files-api"
 import {
   createMemory,
@@ -148,7 +152,7 @@ function MemoryGenerator({
   }
 
   async function handleOpen(saved: string) {
-    await navigate({ to: entryPath("projects", projectId) })
+    await navigate({ to: entryPath(projectId) })
     openFile(root, saved)
   }
 

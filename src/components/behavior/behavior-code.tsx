@@ -11,6 +11,7 @@ import {
 import { codeViewExtensions } from "@/lib/project/codemirror"
 import { errorMessage, filesApi } from "@/lib/project/files-api"
 import type { Scope } from "@/lib/flow/flow-design"
+import { moduleAround } from "@/lib/waves/signal-sources"
 import {
   clockLabels,
   endOfCycle,
@@ -21,16 +22,6 @@ import {
   type Vcd,
   type Wave,
 } from "@/lib/waves/vcd"
-
-// The module that a part belongs to: itself, or the one around a generate block.
-function moduleAround(scopes: Scope[], path: string) {
-  for (let rest = path; rest; rest = rest.slice(0, rest.lastIndexOf("."))) {
-    const scope = scopes.find((item) => item.path === rest)
-    if (scope?.module) return scope
-    if (!rest.includes(".")) break
-  }
-  return scopes[0]
-}
 
 // The code of a part, with behind every line the values of its signals.
 export function BehaviorCode({

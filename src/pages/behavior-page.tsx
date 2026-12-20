@@ -3,10 +3,14 @@ import { useParams } from "@tanstack/react-router"
 import { cn } from "cn"
 import { PlayIcon, SquareIcon } from "lucide-react"
 
-import { BehaviorCanvas, EmptyCanvas } from "@/components/behavior/behavior-canvas"
+import {
+  BehaviorCanvas,
+  EmptyCanvas,
+} from "@/components/behavior/behavior-canvas"
 import { BehaviorCode } from "@/components/behavior/behavior-code"
 import { selectClass } from "@/components/behavior/behavior-inputs"
 import { BehaviorSignals } from "@/components/behavior/behavior-signals"
+import { SignalTrace } from "@/components/behavior/signal-trace"
 import { ScopeButton } from "@/components/flow/flow-internals"
 import { Note } from "@/components/flow/flow-run"
 import { LogPanel } from "@/components/common/log-panel"
@@ -14,6 +18,7 @@ import { RunData } from "@/components/waves/run-data"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useCurrentEntry } from "@/hooks/use-current-entry"
+import { useTraces } from "@/hooks/use-traces"
 import { cyclesError } from "@/lib/behavior/behavior"
 import {
   errorsOf,
@@ -34,6 +39,7 @@ import { MAX_CYCLES } from "@/lib/flow/flow-design"
 import { runTime, statusText } from "@/lib/flow/flow-runs"
 import { loadProject, useFlow } from "@/lib/flow/flow-store"
 import { clockNames, type Bench } from "@/lib/behavior/trigger"
+import { withNames } from "@/lib/waves/signal-sources"
 import type { Vcd } from "@/lib/waves/vcd"
 import { NotFoundPage } from "@/pages/not-found-page"
 
@@ -251,7 +257,7 @@ function RunControls({
 function Results({
   root,
   view,
-  result: { info, vcd, log, changed },
+  result: { info, vcd: recorded, log, changed },
   isOutdated,
 }: {
   root: string
@@ -265,7 +271,19 @@ function Results({
   // Another version of the module may not have it anymore.
   const chosen = scopes.some(({ path }) => path === scope) ? scope : undefined
   const isChart = view === "wave" || view === "table"
-  const inScope = vcd && isChart ? wavesOf(vcd, scopes, chosen) : undefined
+  const traces = useTraces(root, scopes)
+  const vcd = React.useMemo(
+    () =>
+      recorded && {
+        ...recorded,
+        waves: withNames(recorded.waves, scopes, traces),
+      },
+    [recorded, scopes, traces]
+  )
+  const inScope = React.useMemo(
+    () => (vcd && isChart ? wavesOf(vcd, scopes, chosen) : undefined),
+    [vcd, isChart, scopes, chosen]
+  )
 
   return (
     <>
@@ -315,6 +333,16 @@ function Results({
           <RunData
             key={info.createdAt}
             vcd={inScope?.vcd ?? vcd}
+            all={vcd.waves}
+            trace={(props) => (
+              <SignalTrace
+                root={root}
+                waves={vcd.waves}
+                scopes={scopes}
+                traces={traces}
+                {...props}
+              />
+            )}
             viewKey={viewKey}
             view={view === "table" ? "table" : "wave"}
             startCycle={cycle}

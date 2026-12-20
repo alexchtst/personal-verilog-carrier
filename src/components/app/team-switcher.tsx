@@ -20,9 +20,8 @@ import {
   MAX_ONGOING_PROJECTS,
   useEntries,
   useProjectsFull,
-  type EntryKind,
 } from "@/lib/project/entries"
-import { ChevronsUpDownIcon, FilePlusIcon, FolderPlusIcon } from "lucide-react"
+import { ChevronsUpDownIcon, FolderPlusIcon } from "lucide-react"
 
 export function TeamSwitcher({
   team,
@@ -34,15 +33,9 @@ export function TeamSwitcher({
   }
 }) {
   const { isMobile } = useSidebar()
-  const ongoing = useEntries("projects").filter((project) => !project.done)
+  const ongoing = useEntries().filter((project) => !project.done)
   const projectsFull = useProjectsFull()
-  const [dialogKind, setDialogKind] = React.useState<EntryKind>("projects")
   const [dialogOpen, setDialogOpen] = React.useState(false)
-
-  function openDialog(kind: EntryKind) {
-    setDialogKind(kind)
-    setDialogOpen(true)
-  }
 
   return (
     <SidebarMenu>
@@ -73,7 +66,7 @@ export function TeamSwitcher({
           >
             <DropdownMenuItem
               disabled={projectsFull}
-              onClick={() => openDialog("projects")}
+              onClick={() => setDialogOpen(true)}
             >
               <FolderPlusIcon />
               Add Projects
@@ -86,17 +79,9 @@ export function TeamSwitcher({
                 Mark an ongoing project as done to add a new one.
               </p>
             )}
-            <DropdownMenuItem onClick={() => openDialog("docs")}>
-              <FilePlusIcon />
-              Add Tech Documentation
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <AddEntryDialog
-          kind={dialogKind}
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-        />
+        <AddEntryDialog open={dialogOpen} onOpenChange={setDialogOpen} />
       </SidebarMenuItem>
     </SidebarMenu>
   )

@@ -21,9 +21,7 @@ export function ProjectGenerators({ project }: { project: Entry }) {
           disabled={!root}
           render={
             root ? (
-              <NavLink
-                url={`${entryPath("projects", project.id)}/memory-generator`}
-              />
+              <NavLink url={`${entryPath(project.id)}/memory-generator`} />
             ) : undefined
           }
         >
@@ -36,9 +34,7 @@ export function ProjectGenerators({ project }: { project: Entry }) {
           disabled={!root}
           render={
             root ? (
-              <NavLink
-                url={`${entryPath("projects", project.id)}/flow-generator`}
-              />
+              <NavLink url={`${entryPath(project.id)}/flow-generator`} />
             ) : undefined
           }
         >
@@ -51,7 +47,7 @@ export function ProjectGenerators({ project }: { project: Entry }) {
           <TestbenchMenu root={root} projectId={project.id}>
             <DropdownMenuTrigger
               render={
-                <SidebarMenuButton title="Memory Reader, Data Streamer or Testbench" />
+                <SidebarMenuButton title="Stimulus or Testbench Canvas" />
               }
             >
               <FlaskConicalIcon />

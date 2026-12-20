@@ -16,6 +16,7 @@ export type OpenFile = {
   version: string // what the file on disk contained when opened or saved
   lineBreak: string
   scroll?: StateEffect<unknown>
+  line?: number // to show once it's open
   saving?: boolean
   conflict?: boolean // the file on disk was changed by something else
   error?: string
@@ -103,6 +104,13 @@ export async function openFile(root: string, path: string, isNew = false) {
   }
   if (requested === path) update(root, { active: path, error: undefined })
 }
+
+export async function openFileAt(root: string, path: string, line: number) {
+  await openFile(root, path)
+  setLine(root, path, line)
+}
+export const setLine = (root: string, path: string, line?: number) =>
+  updateFile(root, path, { line })
 
 // Drops the changes made in the editor.
 export async function reloadFile(root: string, path: string) {

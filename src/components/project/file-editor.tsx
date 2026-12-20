@@ -49,6 +49,7 @@ import {
   openFile,
   reloadFile,
   saveFile,
+  setLine,
   setScroll,
   useOpenFiles,
   type OpenFile,
@@ -433,6 +434,18 @@ function CodeEditor({
     }
     setReveal()
   }, [view, reveal, notes])
+
+  // Opened from the waves.
+  const { line } = file
+  React.useEffect(() => {
+    if (!view || !line) return
+    const { from } = view.state.doc.line(Math.min(line, view.state.doc.lines))
+    view.dispatch({
+      selection: { anchor: from },
+      effects: EditorView.scrollIntoView(from, { y: "center" }),
+    })
+    setLine(root, path)
+  }, [view, line, root, path])
 
   React.useEffect(() => cancelDraft, [path])
 

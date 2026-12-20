@@ -33,7 +33,7 @@ export function MemorySidebar({ project }: { project: Entry }) {
   const [query, setQuery] = React.useState("")
 
   const current = findPattern(patternId)?.category
-  const path = entryPath("projects", project.id)
+  const path = entryPath(project.id)
   const search = query.trim().toLowerCase()
   const patterns = search
     ? categories.flatMap((category) =>

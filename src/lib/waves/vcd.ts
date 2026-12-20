@@ -9,6 +9,7 @@ export type Wave = {
   // The value is values[i] from times[i] on. One character per bit: 0 1 x z.
   times: number[]
   values: string[]
+  names?: Map<string, string> // of its values, such as the states of a machine
 }
 
 // `picoseconds` is the length of one time step.
@@ -156,15 +157,19 @@ export function formatValue(value: string, width: number, radix: Radix) {
 export function textAt(wave: Wave, time: number, radix: Radix) {
   const index = indexAt(wave.times, time)
   if (index < 0) return ""
-  return formatValue(
-    wave.values[index],
-    wave.width,
-    wave.isCycle ? "Unsigned" : radix
+  return valueText(wave, wave.values[index], radix)
+}
+
+// Names take the place of numbers, except in binary.
+export function valueText(wave: Wave, value: string, radix: Radix) {
+  const name = radix === "Binary" ? undefined : wave.names?.get(value)
+  return (
+    name ?? formatValue(value, wave.width, wave.isCycle ? "Unsigned" : radix)
   )
 }
 
 export const valueColor = (text: string) =>
-  text.includes("x")
+  /^[\da-fxz]*x[\da-fxz]*$/.test(text)
     ? "text-destructive"
     : /^z+$/.test(text)
       ? "text-amber-600 dark:text-amber-400"

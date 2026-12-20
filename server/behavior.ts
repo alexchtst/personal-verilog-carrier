@@ -18,6 +18,7 @@ import {
   triggerVerilog,
   type Bench,
 } from "../src/lib/behavior/trigger.ts"
+import { readMemories } from "../src/lib/behavior/memory-file.ts"
 import { moduleNameError } from "../src/lib/project/verilog.ts"
 import { describeCode, describeInternals, findSources } from "./flow.ts"
 import { UserError, regularFile, resolveInRoot } from "./shared.ts"
@@ -241,6 +242,10 @@ export async function runBehavior(
     const problem = cyclesError(bench.cycles)
     if (problem) throw new UserError(problem)
     for (const trigger of bench.triggers) {
+      trigger.outputs = await readMemories(trigger.outputs, async (file) => {
+        const { target } = await resolveInRoot(root, file)
+        return fs.readFile(target, "utf8")
+      })
       if (trigger.code === undefined) continue
       const found = await describeCode(root, trigger.code)
       Object.assign(trigger, { error: found.error, ports: found.ports })

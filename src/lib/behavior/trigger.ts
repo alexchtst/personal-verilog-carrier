@@ -1,13 +1,16 @@
 // Shared by the app and server/behavior.ts. A trigger is a module that drives the
 // module under test in the Behavior Inspector. It's made with the helper, where each
-// output is a pulse, a constant or a counter, or written as Verilog.
+// output is a pulse, a constant or words one after the other, or written as Verilog.
 
 import {
   clockFor,
   isClockName,
   newStimulus,
+  dataOf,
+  isStream,
   parseValue,
   stimulusError,
+  type StartEvent,
   type Stimulus,
 } from "./behavior.ts"
 import {
@@ -21,6 +24,7 @@ import {
   type Port,
 } from "../flow/flow-design.ts"
 import { moduleNameError } from "../project/verilog.ts"
+import { hasEnd, streamVerilog } from "./stream.ts"
 
 export type Output = { name: string; width: number; drive: Stimulus }
 
@@ -56,7 +60,8 @@ type OldDrive =
   | { kind: "constant"; value: string; from?: string; idle?: string }
   | { kind: "reset"; activeLow: boolean; from: string; to: string }
   | { kind: "list"; values: string; repeat: boolean }
-  | { kind: "steps" | "random" }
+  | { kind: "steps" }
+  | { kind: "random" }
 
 function currentDrive(drive: OldDrive & { clock?: string }, name: string) {
   const { clock } = drive
@@ -68,6 +73,9 @@ function currentDrive(drive: OldDrive & { clock?: string }, name: string) {
     from: "0",
     idle: "0",
   })
+  // These two have the same name as a newer kind.
+  if (drive.kind === "list" && "every" in drive) return drive as Stimulus
+  if (drive.kind === "random" && "seed" in drive) return drive
   switch (drive.kind) {
     case "reset": {
       const { from, to, activeLow } = drive
@@ -168,10 +176,21 @@ export function clockIn(
 // A constant only when it has to wait for its start.
 export const needsClock = (drive: Stimulus) =>
   drive.kind === "pulse" ||
-  drive.kind === "counter" ||
-  (drive.kind === "constant" && Number(drive.from) > 0)
+  isStream(drive) ||
+  (drive.kind === "constant" && (!!drive.after || Number(drive.from) > 0))
 
-// The helper's triggers get the clocks of other triggers that they need.
+// The signals that an output waits for.
+export function signalsOf(drive: Stimulus) {
+  const signals: Pick<StartEvent, "signal" | "width">[] = []
+  if ("after" in drive && drive.after) signals.push(drive.after)
+  if (isStream(drive) && drive.ready) {
+    signals.push({ signal: drive.ready, width: 1 })
+  }
+  return signals
+}
+
+// The helper's triggers get the clocks of other triggers that they need, and the
+// signals that they wait for.
 export function portsOf(trigger: Trigger, clocks: string[]): Port[] {
   if (trigger.code !== undefined) return trigger.ports ?? []
   const { outputs } = trigger
@@ -184,6 +203,12 @@ export function portsOf(trigger: Trigger, clocks: string[]): Port[] {
     const clock = needsClock(drive) && clockIn(trigger, clocks, drive.clock)
     if (!clock || ports.some(({ name }) => name === clock)) continue
     ports.push({ name: clock, width: 1, direction: "input" })
+  }
+  for (const { signal, width } of outputs.flatMap(({ drive }) =>
+    signalsOf(drive)
+  )) {
+    if (!signal || ports.some(({ name }) => name === signal)) continue
+    ports.push({ name: signal, width, direction: "input" })
   }
   return ports
 }
@@ -218,6 +243,17 @@ export function benchNodes(
   ]
 }
 
+// An event on an output of the module has the width of that output.
+function withWidths(drive: Stimulus, ports: Port[]): Stimulus {
+  if (!("after" in drive) || !drive.after) return drive
+  const { signal, width } = drive.after
+  const found = ports.find(
+    ({ name, direction }) => name === signal && direction === "output"
+  )
+  if (!found || found.width === width) return drive
+  return { ...drive, after: { ...drive.after, width: found.width } }
+}
+
 // After a change: outputs get the width of what they drive, connections to pins
 // that are gone are removed, and new pins are connected to the same name.
 export function settle(
@@ -237,7 +273,8 @@ export function settle(
       )
       const name = edge?.targetHandle ?? output.name
       const width = ports.find((port) => port.name === name)?.width
-      return { ...output, width: width ?? output.width }
+      const drive = withWidths(output.drive, ports)
+      return { ...output, drive, width: width ?? output.width }
     }),
   }))
   const nodes = benchNodes(module, ports, { ...bench, triggers })
@@ -289,7 +326,7 @@ export function freeInputs(ports: Port[], bench: Bench) {
 }
 
 // Drives the given inputs. Clocks and resets are known by their names, the others
-// with one bit get a pulse after the reset.
+// with one bit get a pulse after the reset. A valid gets data that goes with it.
 export function newTrigger(
   inputs: Port[],
   bench: Bench,
@@ -301,12 +338,25 @@ export function newTrigger(
     number++
   }
   const others = clockNames(bench.triggers)
-  const own = inputs.filter(
+  const clockInputs = inputs.filter(
     ({ name, width }) => width === 1 && isClockName(name)
   )
-  const clocks = [...others, ...own.map(({ name }) => name)]
+  const clocks = [...others, ...clockInputs.map(({ name }) => name)]
+  const data = new Map<string, string>() // and its valid
+  for (const { name, width } of inputs) {
+    const found = width === 1 ? dataOf(name, inputs) : undefined
+    if (found && !data.has(found)) data.set(found, name)
+  }
   const outputs = inputs.map(({ name, width }): Output => {
-    const isClock = own.some((port) => port.name === name)
+    const own = clockFor(name, clocks)
+    const extra = own ? { clock: own } : {}
+    if (data.has(name)) {
+      const drive = { ...newStimulus("counter", name), from: "6", ...extra }
+      return { name, width, drive: drive as Stimulus }
+    }
+    const of = [...data].find(([, valid]) => valid === name)?.[0]
+    if (of) return { name, width, drive: { kind: "valid", of, ...extra } }
+    const isClock = clockInputs.some((port) => port.name === name)
     const kind = isClock ? "clock" : width === 1 ? "pulse" : "constant"
     const clock = isClock ? undefined : clockFor(name, clocks)
     const drive = newStimulus(kind, name, isClock ? clocks.indexOf(name) : 0)
@@ -359,6 +409,14 @@ export function triggerErrors(
         ? "It needs a clock to count cycles: drive one too."
         : undefined)
     if (error) errors[name] = error
+    else if (drive.kind === "valid" || drive.kind === "done") {
+      const data = trigger.outputs.find((output) => output.name === drive.of)
+      if (!data || !isStream(data.drive)) {
+        errors[name] = `${drive.of} isn't a counter, list, random or memory.`
+      } else if (drive.kind === "done" && !hasEnd(data.drive)) {
+        errors[name] = `${drive.of} has no last word: choose how many it has.`
+      }
+    }
   }
   return errors
 }
@@ -405,30 +463,96 @@ export function triggerVerilog(trigger: Trigger, clocks: string[]) {
     always #(${half}) ${name} = ~${name};`
     )
   }
+
+  // How an output knows when it starts: `next` is compared with `from`.
+  const events = new Map<string, string>()
+  function startOf(clock: string, from: string, after?: StartEvent) {
+    const first = Number(from)
+    if (!after) {
+      // Only counted when it's used.
+      return {
+        from: first,
+        isEvent: false,
+        about: `from cycle ${first}`,
+        next: () => nextOf(clock),
+      }
+    }
+    const { signal, width, again } = after
+    const value = parseValue(after.value, width)
+    const key = [clock, first, signal, value, again].join(" ")
+    let since = events.get(key)
+    if (!since) {
+      const next = first ? nextOf(clock) : ""
+      const [is, was, count] = ["is", "was", "since"].map((part) =>
+        free(`${signal}_${part}`)
+      )
+      since = free(`${signal}_next`)
+      events.set(key, since)
+      const begins = [is, `!${was}`, ...(again ? [] : [`${count} == 0`])]
+      sections.push(
+        `    // Cycles since ${signal} became ${after.value.trim()}${first ? `, from cycle ${first} on` : ""}: 0 before that
+    reg ${was} = 0;
+    reg [31:0] ${count} = 0;
+    wire ${is} = ${first ? `${next} >= ${first} && ` : ""}${signal} === ${value};
+    wire [31:0] ${since} = (${begins.join(" && ")}) ? 1
+        : (${count} == 0) ? 0 : ${count} + 1;
+    always @(posedge ${clock}) begin
+        ${was} <= ${is};
+        ${count} <= ${since};
+    end`
+      )
+    }
+    const wait = Number(after.wait)
+    const found = since
+    return {
+      from: wait + 1,
+      isEvent: true,
+      about: `${wait ? `${wait} cycle${wait > 1 ? "s" : ""} after` : "when"} ${signal} becomes ${after.value.trim()}${again ? ", every time" : ""}`,
+      next: () => found,
+    }
+  }
+
   for (const { name, width, drive } of outputs) {
     const clock = clockIn(trigger, clocks, drive.clock) ?? ""
-    if (drive.kind === "constant") {
-      const from = Number(drive.from)
+    if (isStream(drive)) {
+      const linked = (kind: "valid" | "done") =>
+        outputs
+          .filter(
+            ({ drive: other }) => other.kind === kind && other.of === name
+          )
+          .map((output) => output.name)
+      sections.push(
+        streamVerilog({
+          name,
+          width,
+          drive,
+          clock,
+          valid: linked("valid"),
+          done: linked("done"),
+          start: startOf(clock, drive.from, drive.after),
+          cycle: () => nextOf(clock),
+          free,
+        })
+      )
+    } else if (drive.kind === "constant") {
+      const start = startOf(clock, drive.from, drive.after)
       const value = parseValue(drive.value, width)
       sections.push(
-        from
-          ? `    // ${name}: the same from cycle ${from} on
+        start.from
+          ? `    // ${name}: the same ${start.about} on
     initial ${name} = ${parseValue(drive.idle, width)};
-    always @(posedge ${clock}) if (${nextOf(clock)} >= ${from}) ${name} <= ${value};`
+    always @(posedge ${clock}) if (${start.next()} >= ${start.from}) ${name} <= ${value};`
           : `    // ${name}: always the same
     initial ${name} = ${value};`
       )
-    } else if (drive.kind === "counter") {
-      const from = Number(drive.from)
-      const when = from ? `if (${nextOf(clock)} > ${from}) ` : ""
-      sections.push(
-        `    // ${name}: counts${from ? ` from cycle ${from} on` : ""}
-    initial ${name} = ${parseValue(drive.start, width)};
-    always @(posedge ${clock}) ${when}${name} <= ${name} + ${parseValue(drive.step, width)};`
-      )
     } else if (drive.kind === "pulse") {
-      const next = nextOf(clock)
-      const from = Number(drive.from)
+      const {
+        from,
+        isEvent,
+        about: begin,
+        next: count,
+      } = startOf(clock, drive.from, drive.after)
+      const next = count()
       const cycles = Number(drive.cycles) // 0 when it stays
       const every = Number(drive.every) // 0 when it's only once
       const since = from ? `(${next} - ${from})` : next
@@ -442,15 +566,15 @@ export function triggerVerilog(trigger: Trigger, clocks: string[]) {
       ]
       const about = [
         cycles
-          ? `on for ${cycles} cycle${cycles > 1 ? "s" : ""} from cycle ${from}`
-          : `on from cycle ${from} until the end`,
+          ? `on for ${cycles} cycle${cycles > 1 ? "s" : ""} ${begin}`
+          : `on ${begin} until the end`,
         ...(every ? [`again every ${every} cycles`] : []),
       ]
       const idle = parseValue(drive.idle, width)
       const value = parseValue(drive.value, width)
       sections.push(
         `    // ${name}: ${about.join(", ")}
-    initial ${name} = ${from ? idle : value};
+    initial ${name} = ${from || isEvent ? idle : value};
     always @(posedge ${clock})
         ${name} <= (${conditions.join(" && ")}) ? ${value} : ${idle};`
       )

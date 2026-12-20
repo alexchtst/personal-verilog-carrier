@@ -9,10 +9,17 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { WaveTable } from "@/components/waves/wave-table"
-import { WaveView, type View } from "@/components/waves/wave-view"
+import { WaveView, type Markers, type View } from "@/components/waves/wave-view"
 import { setResultView, useFlow } from "@/lib/flow/flow-store"
 import { changeView, useTableView } from "@/lib/waves/table-view"
-import { indexAt, radixes, textAt, type Radix, type Vcd } from "@/lib/waves/vcd"
+import {
+  indexAt,
+  radixes,
+  textAt,
+  type Radix,
+  type Vcd,
+  type Wave,
+} from "@/lib/waves/vcd"
 
 const FIRST_CYCLES = 30 // visible at the start
 const speeds = [1, 2, 5, 10, 30, 100, 1000] // cycles per second
@@ -21,6 +28,8 @@ const speeds = [1, 2, 5, 10, 30, 100, 1000] // cycles per second
 // with the same cursor: a cycle chosen in the table is also where the waves are.
 export function RunData({
   vcd,
+  all = vcd.waves,
+  trace,
   viewKey,
   view: resultView,
   startCycle = 0,
@@ -28,6 +37,8 @@ export function RunData({
   children,
 }: {
   vcd: Vcd
+  all?: Wave[] // also what isn't in this part of the design
+  trace?: React.ComponentProps<typeof WaveView>["trace"]
   viewKey: string // what the choices for the table are saved for
   view: "wave" | "table"
   startCycle?: number
@@ -48,6 +59,7 @@ export function RunData({
     () => primary.times[Math.min(startCycle, last)]
   )
   const { speed } = useTableView(viewKey)
+  const [markers, setMarkers] = React.useState<Markers>({})
   const [isPlaying, setIsPlaying] = React.useState(false)
   const [view, setView] = React.useState<View>(() => {
     const span = primary.times[FIRST_CYCLES] ?? Math.max(end, 1)
@@ -104,7 +116,7 @@ export function RunData({
       event.preventDefault()
       if (!event.repeat) togglePlay()
     }
-    if (!direction) return
+    if (!direction || event.shiftKey) return
     event.preventDefault()
     const next = Math.min(Math.max(cycle + direction, 0), last)
     handleSelect(primary.times[next])
@@ -195,7 +207,7 @@ export function RunData({
         value={radix}
         onChange={(next) => setResultView({ radix: next })}
       />
-      {extra && <div className="flex gap-1">{extra}</div>}
+      {extra && <div className="flex items-center gap-1">{extra}</div>}
     </div>
   )
 
@@ -211,9 +223,15 @@ export function RunData({
     return (
       <WaveView
         vcd={vcd}
+        all={all}
+        trace={trace}
+        viewKey={viewKey}
         radix={radix}
         cursor={cursor}
         setCursor={setCursor}
+        onGo={handleSelect}
+        markers={markers}
+        setMarkers={setMarkers}
         view={view}
         setView={setView}
         toolbar={toolbar}

@@ -1,18 +1,13 @@
 import { useParams } from "@tanstack/react-router"
 
-import { entryPath, useEntries, type EntryKind } from "@/lib/project/entries"
+import { entryPath, useEntries } from "@/lib/project/entries"
 
-// The project or doc that the current URL points at. `entry` is undefined for unknown ids.
+// The project that the current URL points at. `entry` is undefined for unknown ids.
 export function useCurrentEntry() {
-  const { id: projectId, docId } = useParams({ strict: false })
-  const projects = useEntries("projects")
-  const docs = useEntries("docs")
-
-  const id = projectId ?? docId
+  const { id } = useParams({ strict: false })
+  const projects = useEntries()
   if (!id) return null
 
-  const kind: EntryKind = projectId ? "projects" : "docs"
-  const entry = (projectId ? projects : docs).find((item) => item.id === id)
-  const fallback = projectId ? `Project ${id}` : `Doc ${id}`
-  return { kind, entry, name: entry?.name ?? fallback, path: entryPath(kind, id) }
+  const entry = projects.find((item) => item.id === id)
+  return { entry, name: entry?.name ?? `Project ${id}`, path: entryPath(id) }
 }

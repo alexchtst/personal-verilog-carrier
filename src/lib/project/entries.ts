@@ -1,43 +1,35 @@
 import { useSyncExternalStore } from "react"
 
 import { isIn, type FileNode } from "@/lib/project/files"
-import { today } from "@/lib/scheduling/plan"
 
-// Projects and technical docs added by the user, saved in this browser's localStorage.
-export type EntryKind = "projects" | "docs"
+// The projects added by the user, saved in this browser's localStorage.
 export type Entry = {
   id: string
   name: string
   priority?: boolean
-  done?: boolean // projects only
+  done?: boolean
   doneAt?: string // the day, as 2026-12-16
-  // Full path of the folder this app created the project in, or of the folder with
-  // the Markdown files of a doc.
+  // Full path of the folder this app created the project in.
   // Not named "root", which older data used for folders with the user's own files.
   rootFolder?: string
-  files?: FileNode[] // projects only, the files shown from the root folder
-  headers?: string[] // projects only, the .vh files that every module includes
-  project?: string // docs only, the id of the project with the modules
+  files?: FileNode[] // the files shown from the root folder
+  headers?: string[] // the .vh files that every module includes
 }
-type Entries = Record<EntryKind, Entry[]>
 
 export const MAX_PRIORITIES = 4
 export const MAX_ONGOING_PROJECTS = 5
 
 const STORAGE_KEY = "entries"
 
-function load(): Entries {
+function load(): Entry[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")
-    return { projects: saved.projects ?? [], docs: saved.docs ?? [] }
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}").projects ?? []
   } catch {
-    return { projects: [], docs: [] }
+    return []
   }
 }
 
-export function entryPath(kind: EntryKind, id: string) {
-  return kind === "projects" ? `/project/${id}` : `/docs-${id}`
-}
+export const entryPath = (id: string) => `/project/${id}`
 
 let entries = load()
 const listeners = new Set<() => void>()
@@ -61,45 +53,35 @@ function subscribe(listener: () => void) {
   }
 }
 
-// Doc ids: "AXI4 Protocol" -> "axi4-protocol", with -2, -3, ... when the id is taken.
-function createId(name: string, taken: Entry[]) {
-  const base =
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "untitled"
-  let id = base
-  for (let n = 2; taken.some((entry) => entry.id === id); n++) {
-    id = `${base}-${n}`
+function save(list: Entry[]) {
+  entries = list
+  let saved = {}
+  try {
+    // Can have more than the projects, from older versions of the app.
+    saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")
+  } catch {
+    // Then it's only the projects.
   }
-  return id
-}
-
-function save(kind: EntryKind, list: Entry[]) {
-  entries = { ...entries, [kind]: list }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({ ...saved, projects: entries })
+  )
   notify()
 }
 
-function update(kind: EntryKind, id: string, changes: Partial<Entry>) {
+function update(id: string, changes: Partial<Entry>) {
   save(
-    kind,
-    entries[kind].map((entry) =>
-      entry.id === id ? { ...entry, ...changes } : entry
-    )
+    entries.map((entry) => (entry.id === id ? { ...entry, ...changes } : entry))
   )
 }
 
 function projectsFull() {
-  const ongoing = entries.projects.filter((project) => !project.done)
+  const ongoing = entries.filter((project) => !project.done)
   return ongoing.length >= MAX_ONGOING_PROJECTS
 }
 
 function prioritiesFull() {
-  const flagged = [...entries.projects, ...entries.docs].filter(
-    (entry) => entry.priority
-  )
-  return flagged.length >= MAX_PRIORITIES
+  return entries.filter((entry) => entry.priority).length >= MAX_PRIORITIES
 }
 
 // A project's name is also its URL (/project/<name>), so it must be URL-safe and unique.
@@ -112,23 +94,18 @@ export function projectNameError(name: string, projects: Entry[]) {
   }
 }
 
-// Returns undefined when a project's name is invalid or the ongoing limit is reached.
-export function addEntry(kind: EntryKind, name: string): Entry | undefined {
-  if (
-    kind === "projects" &&
-    (projectsFull() || projectNameError(name, entries.projects))
-  ) {
-    return
-  }
-  const id = kind === "projects" ? name : createId(name, entries.docs)
-  const entry = { id, name }
-  save(kind, [...entries[kind], entry])
+// Returns undefined when the name is invalid or the ongoing limit is reached. The
+// name is also its id.
+export function addEntry(name: string): Entry | undefined {
+  if (projectsFull() || projectNameError(name, entries)) return
+  const entry = { id: name, name }
+  save([...entries, entry])
   return entry
 }
 
-export function setPriority(kind: EntryKind, id: string, priority: boolean) {
+export function setPriority(id: string, priority: boolean) {
   if (priority && prioritiesFull()) return
-  update(kind, id, { priority })
+  update(id, { priority })
 }
 
 // Files belong to a root, so a new root starts with a new list.
@@ -137,75 +114,66 @@ export function setProjectRoot(
   rootFolder: string,
   files: FileNode[]
 ) {
-  update("projects", id, { rootFolder, files, headers: [] })
-}
-
-export function setDocFolder(id: string, rootFolder: string) {
-  update("docs", id, { rootFolder })
-}
-
-export function setDocProject(id: string, project?: string) {
-  update("docs", id, { project })
+  update(id, { rootFolder, files, headers: [] })
 }
 
 export function addProjectFiles(id: string, nodes: FileNode[]) {
-  const files = entries.projects.find((project) => project.id === id)?.files
+  const files = entries.find((project) => project.id === id)?.files
   if (!files) return
   const added = nodes.filter(
     ({ path }) => !files.some((file) => file.path === path)
   )
-  update("projects", id, { files: [...files, ...added] })
+  update(id, { files: [...files, ...added] })
 }
 
 // The same, where only the folder of the project is known.
 export function addFilesIn(root: string, nodes: FileNode[]) {
-  for (const { id, rootFolder } of entries.projects) {
+  for (const { id, rootFolder } of entries) {
     if (rootFolder === root) addProjectFiles(id, nodes)
   }
 }
 
 const projectIn = (root: string) =>
-  entries.projects.find(({ rootFolder }) => rootFolder === root)
+  entries.find(({ rootFolder }) => rootFolder === root)
 
 export const filesIn = (root: string) => projectIn(root)?.files ?? []
 export const headersOf = (root: string) => projectIn(root)?.headers ?? []
 
 export function setProjectHeaders(id: string, headers: string[]) {
-  update("projects", id, { headers })
+  update(id, { headers })
 }
 
 // Takes a file, or a folder with everything in it, off the project's list. The
 // disk isn't touched.
 export function removeProjectPath(id: string, path: string) {
-  const files = entries.projects.find((project) => project.id === id)?.files
+  const files = entries.find((project) => project.id === id)?.files
   if (!files) return
-  update("projects", id, {
+  update(id, {
     files: files.filter((file) => !isIn(file.path, path)),
   })
 }
 
-export function deleteEntry(kind: EntryKind, id: string) {
-  save(
-    kind,
-    entries[kind].filter((entry) => entry.id !== id)
-  )
+export function deleteEntry(id: string) {
+  save(entries.filter((entry) => entry.id !== id))
+}
+
+function today() {
+  const now = new Date()
+  const part = (value: number) => String(value).padStart(2, "0")
+  return `${now.getFullYear()}-${part(now.getMonth() + 1)}-${part(now.getDate())}`
 }
 
 // Finishing a project also frees its priority slot.
 export function setProjectDone(id: string, done: boolean) {
   if (done) {
-    update("projects", id, { done, doneAt: today(), priority: false })
+    update(id, { done, doneAt: today(), priority: false })
   } else if (!projectsFull()) {
-    update("projects", id, { done, doneAt: undefined })
+    update(id, { done, doneAt: undefined })
   }
 }
 
-export function setProjectDoneAt(id: string, doneAt: string) {
-  update("projects", id, { doneAt })
-}
-
-export function useEntries(kind: EntryKind) {
-  return useSyncExternalStore(subscribe, () => entries[kind])
+export function useEntries() {
+  return useSyncExternalStore(subscribe, () => entries)
 }
 
 export function useProjectsFull() {

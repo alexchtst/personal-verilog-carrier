@@ -1,6 +1,8 @@
-import { CalendarClockIcon, ScanEyeIcon } from "lucide-react"
+import * as React from "react"
+import { CpuIcon, ScanEyeIcon, StickyNoteIcon } from "lucide-react"
 
 import { NavLink } from "@/components/common/nav-link"
+import { VivadoDialog } from "@/components/project/vivado-dialog"
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -10,8 +12,10 @@ import { entryPath, type Entry } from "@/lib/project/entries"
 
 // The "Tools" section of the project sidebar.
 export function ProjectTools({ project }: { project: Entry }) {
-  const path = entryPath("projects", project.id)
-  const canOpen = !!project.rootFolder
+  const path = entryPath(project.id)
+  const root = project.rootFolder
+  const canOpen = !!root
+  const [exporting, setExporting] = React.useState(false)
 
   return (
     <SidebarMenu>
@@ -27,12 +31,28 @@ export function ProjectTools({ project }: { project: Entry }) {
       <SidebarMenuItem>
         <SidebarMenuButton
           disabled={!canOpen}
-          title="Workflows, schedule, status and notes"
-          render={canOpen ? <NavLink url={`${path}/scheduling`} /> : undefined}
+          render={canOpen ? <NavLink url={`${path}/notes`} /> : undefined}
         >
-          <CalendarClockIcon />
-          <span>Scheduling</span>
+          <StickyNoteIcon />
+          <span>Notes</span>
         </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          disabled={!canOpen}
+          onClick={() => setExporting(true)}
+        >
+          <CpuIcon />
+          <span>Export to Vivado</span>
+        </SidebarMenuButton>
+        {root && (
+          <VivadoDialog
+            root={root}
+            projectId={project.id}
+            open={exporting}
+            onOpenChange={setExporting}
+          />
+        )}
       </SidebarMenuItem>
     </SidebarMenu>
   )

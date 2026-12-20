@@ -139,7 +139,7 @@ export function TestbenchControls({
                   <Button
                     onClick={async () => {
                       setOpen(false)
-                      await navigate({ to: entryPath("projects", project.id) })
+                      await navigate({ to: entryPath(project.id) })
                       openFile(root, result.path)
                     }}
                   >

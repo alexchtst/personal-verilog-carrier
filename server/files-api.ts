@@ -21,8 +21,6 @@ import {
   stopBehavior,
 } from "./behavior.ts"
 import { CHECKPOINTS, createCheckpoint } from "./checkpoint.ts"
-import { deleteDoc, listDocs, saveDoc } from "./docs.ts"
-import { loadPlan, savePlan } from "./plan.ts"
 import {
   checkDesign,
   describeCode,
@@ -34,6 +32,7 @@ import {
   saveDesign,
   saveGenerated,
 } from "./flow.ts"
+import { exportNotes } from "./notes-export.ts"
 import { changeNotes, listNotes } from "./notes.ts"
 import {
   deleteRun,
@@ -54,6 +53,7 @@ import {
 } from "./shared.ts"
 import { newFileContent, templateFiles, templateFolders } from "./template.ts"
 import { copyBuiltIn, saveTestbenchFile } from "./testbench.ts"
+import { saveVivado, vivadoInfo } from "./vivado.ts"
 
 // Lets the app work with files on this computer, through POST /api/files/<action>.
 
@@ -429,35 +429,33 @@ const actions: Record<string, (body: Body) => Promise<unknown>> = {
     return stopBehavior(root, text(body, "module"))
   },
 
-  // The flowchart and schedule, see plan.ts.
-  async plan(body) {
-    return loadPlan(await realFolder(text(body, "root")))
-  },
-  async planSave(body) {
-    return savePlan(await realFolder(text(body, "root")), body.plan)
-  },
-
-  // Technical documentation, see docs.ts.
-  async docs(body) {
-    return listDocs(await realFolder(text(body, "root")))
-  },
-  async docSave(body) {
-    const root = await realFolder(text(body, "root"))
-    const name = text(body, "name")
-    return saveDoc(root, name, text(body, "content"), body.version)
-  },
-  async docDelete(body) {
-    const root = await realFolder(text(body, "root"))
-    return deleteDoc(root, text(body, "name"))
-  },
-
   // The notes next to the code, see notes.ts.
   async notes(body) {
     return listNotes(await realFolder(text(body, "root")))
   },
+  // As NOTES/README.md and a PDF, see notes-export.ts.
+  async notesExport(body) {
+    return exportNotes(await realFolder(text(body, "root")))
+  },
   async changeNotes(body) {
     const root = await realFolder(text(body, "root"))
     return changeNotes(root, text(body, "path"), body.changed, body.deleted)
+  },
+
+  // Export to Vivado, see vivado.ts.
+  async vivado(body) {
+    return vivadoInfo(await realFolder(text(body, "root")))
+  },
+  async vivadoSave(body) {
+    return saveVivado(
+      await realFolder(text(body, "root")),
+      {
+        part: text(body, "part"),
+        top: text(body, "top"),
+        simTop: body.simTop ? text(body, "simTop") : "",
+      },
+      body.overwrite === true
+    )
   },
 
   async checkpoint(body) {

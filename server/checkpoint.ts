@@ -2,7 +2,6 @@ import { promises as fs } from "node:fs"
 import path from "node:path"
 
 import { BEHAVIOR, SETUP } from "./behavior.ts"
-import { PLAN } from "./plan.ts"
 import { RUN_NAME, UserError, nodesIn, timeName, versionOf } from "./shared.ts"
 
 // A checkpoint is a folder .chkpt/<date>_<time> with the files that changed since
@@ -17,8 +16,9 @@ const tracked = [
   "flow",
   "notes",
   BEHAVIOR,
-  PLAN,
+  "plan", // from older versions of the app
   "scripts",
+  "constraints",
   "Makefile",
 ]
 

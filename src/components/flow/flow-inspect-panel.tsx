@@ -49,7 +49,7 @@ export function InspectPanel({
         )
     )
   )
-  const path = `${entryPath("projects", id)}/flow-generator/${designName}`
+  const path = `${entryPath(id)}/flow-generator/${designName}`
 
   return (
     <section

@@ -37,7 +37,7 @@ import {
 } from "@/lib/project/entries"
 import { closeAllFiles, useHasUnsaved } from "@/lib/project/open-files"
 
-// Options menu in the page header, shared by projects and documentation.
+// Options menu of a project in the page header.
 export function EntryMenu() {
   const navigate = useNavigate()
   const [deleteOpen, setDeleteOpen] = React.useState(false)
@@ -47,14 +47,14 @@ export function EntryMenu() {
   const hasUnsaved = useHasUnsaved(current?.entry?.rootFolder)
   if (!current?.entry) return null
 
-  const { kind, entry } = current
+  const { entry } = current
   const flagBlocked = !entry.priority && prioritiesFull
   const reopenBlocked = entry.done && projectsFull
 
   async function handleDelete() {
     // Leave the page first so it doesn't flash "Page not found".
     await navigate({ to: "/" })
-    deleteEntry(kind, entry.id)
+    deleteEntry(entry.id)
     if (entry.rootFolder) closeAllFiles(entry.rootFolder)
   }
 
@@ -69,7 +69,7 @@ export function EntryMenu() {
           {!entry.done && (
             <DropdownMenuItem
               disabled={flagBlocked}
-              onClick={() => setPriority(kind, entry.id, !entry.priority)}
+              onClick={() => setPriority(entry.id, !entry.priority)}
             >
               {entry.priority ? <FlagOffIcon /> : <FlagIcon />}
               {entry.priority ? "Remove from Priorities" : "Add to Priorities"}
@@ -81,15 +81,13 @@ export function EntryMenu() {
               this.
             </p>
           )}
-          {kind === "projects" && (
-            <DropdownMenuItem
-              disabled={reopenBlocked}
-              onClick={() => setProjectDone(entry.id, !entry.done)}
-            >
-              {entry.done ? <RotateCcwIcon /> : <CircleCheckIcon />}
-              {entry.done ? "Reopen Project" : "Mark as Done"}
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem
+            disabled={reopenBlocked}
+            onClick={() => setProjectDone(entry.id, !entry.done)}
+          >
+            {entry.done ? <RotateCcwIcon /> : <CircleCheckIcon />}
+            {entry.done ? "Reopen Project" : "Mark as Done"}
+          </DropdownMenuItem>
           {reopenBlocked && (
             <p className="max-w-56 px-3 pb-2 text-xs text-muted-foreground">
               You already have {MAX_ONGOING_PROJECTS} ongoing projects. Finish
@@ -109,9 +107,7 @@ export function EntryMenu() {
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              Delete {kind === "projects" ? "project" : "documentation"}?
-            </DialogTitle>
+            <DialogTitle>Delete project?</DialogTitle>
             <DialogDescription className="wrap-anywhere">
               "{entry.name}" will be permanently deleted. This can't be undone.
               {entry.rootFolder &&

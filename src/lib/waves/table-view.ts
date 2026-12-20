@@ -8,11 +8,21 @@ export type TableView = {
   hidden: string[]
   cycles: number // columns in the table
   speed: number // cycles per second when it plays
+  pinned: string[] // above the other waves
+  groups: WaveGroup[] // of waves, below the pinned ones
 }
+export type WaveGroup = { name: string; labels: string[]; closed?: boolean }
 
 export const MAX_COLUMNS = 1000
 const STORAGE_KEY = "table-views"
-const standard: TableView = { order: [], hidden: [], cycles: 8, speed: 5 }
+const standard: TableView = {
+  order: [],
+  hidden: [],
+  cycles: 8,
+  speed: 5,
+  pinned: [],
+  groups: [],
+}
 
 function load(): Record<string, TableView> {
   try {
@@ -94,4 +104,32 @@ export function mergeOrder(order: string[], changed: string[]) {
   return [...order, ...changed.filter((label) => !known.has(label))].map(
     (label) => (isChanged.has(label) ? next.next().value! : label)
   )
+}
+
+// Where a wave is in the list: pinned, in a group, or with the others.
+export type Section = "pinned" | "rest" | number
+
+export function moveWaves(
+  view: TableView,
+  labels: string[],
+  to: Section,
+  rest: string[], // the waves that aren't in a group or pinned, as they are shown
+  before?: string // at the end without it
+): Partial<TableView> {
+  const isMoved = new Set(labels)
+  const without = (list: string[]) =>
+    list.filter((label) => !isMoved.has(label))
+  function insert(list: string[]) {
+    const others = without(list)
+    const at = before === undefined ? -1 : others.indexOf(before)
+    return others.toSpliced(at < 0 ? others.length : at, 0, ...labels)
+  }
+  const pinned = to === "pinned" ? insert(view.pinned) : without(view.pinned)
+  const groups = view.groups.map((group, index) => ({
+    ...group,
+    labels: to === index ? insert(group.labels) : without(group.labels),
+  }))
+  if (to !== "rest") return { pinned, groups }
+  if (before === undefined) return { pinned, groups }
+  return { pinned, groups, order: mergeOrder(view.order, insert(rest)) }
 }

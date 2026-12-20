@@ -2,6 +2,7 @@
 
 import type { BehaviorInfo } from "@/lib/behavior/behavior"
 import type { FileNode } from "@/lib/project/files"
+import type { VivadoInfo, VivadoSettings } from "@/lib/project/vivado"
 import type {
   Internals,
   ModuleInfo,
@@ -10,7 +11,6 @@ import type {
   RunSummary,
 } from "@/lib/flow/flow-design"
 import type { LineNote } from "@/lib/notes/note-places"
-import type { Plan } from "@/lib/scheduling/plan"
 import type { Bench } from "@/lib/behavior/trigger"
 
 export type DiskEntry = { name: string; path: string; folder: boolean }
@@ -172,30 +172,27 @@ export const filesApi = {
     }),
   behaviorStop: (root: string, module: string) =>
     call("behaviorStop", { root, module }),
-  plan: (root: string) => call<{ plan?: Plan }>("plan", { root }),
-  planSave: (root: string, plan: Plan) => call("planSave", { root, plan }),
-  docs: (root: string) =>
-    call<{
-      files: { name: string; content: string; version: string }[]
-      others: string[]
-    }>("docs", { root }),
-  // Without a version it's a new file.
-  docSave: (root: string, name: string, content: string, version?: string) =>
-    call<{ version: string; conflict?: false } | { conflict: true }>(
-      "docSave",
-      { root, name, content, version }
-    ),
-  docDelete: (root: string, name: string) => call("docDelete", { root, name }),
   notes: (root: string) =>
     call<{ files: Record<string, LineNote[]>; unreadable: string[] }>("notes", {
       root,
     }),
+  // There is no PDF without a browser that can make it.
+  notesExport: (root: string) =>
+    call<{ folder: string; hasPdf: boolean }>("notesExport", { root }),
   changeNotes: (
     root: string,
     path: string,
     changed: LineNote[],
     deleted: string[]
   ) => call("changeNotes", { root, path, changed, deleted }),
+  vivado: (root: string) => call<VivadoInfo>("vivado", { root }),
+  // `exists` means it wasn't saved, because of a script that isn't from this app.
+  vivadoSave: (root: string, settings: VivadoSettings, overwrite: boolean) =>
+    call<{ path: string; exists: boolean }>("vivadoSave", {
+      root,
+      ...settings,
+      overwrite,
+    }),
   checkpoint: (root: string) => call<Checkpoint>("checkpoint", { root }),
   delete: (root: string, path: string) => call("delete", { root, path }),
   folderFiles: (root: string, path: string) =>
