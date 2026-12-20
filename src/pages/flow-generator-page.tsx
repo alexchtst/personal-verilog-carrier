@@ -21,6 +21,7 @@ import { FlowRun } from "@/components/flow/flow-run"
 import { RunControls } from "@/components/flow/flow-run-controls"
 import { MODULE_DRAG_TYPE } from "@/components/flow/flow-sidebar"
 import { Wire, type WireEdge } from "@/components/flow/flow-wire"
+import { TestbenchControls } from "@/components/testbench/testbench-controls"
 import { Button } from "@/components/ui/button"
 import { useCurrentEntry } from "@/hooks/use-current-entry"
 import {
@@ -128,6 +129,9 @@ function FlowGenerator({
                 ? `Not saved: ${flow.saveError}`
                 : `Saved automatically in flow/${name}.json`}
             </span>
+            {flow.design.testbench && (
+              <TestbenchControls root={root} name={name} />
+            )}
             <InspectButton design={flow.design} inspecting={flow.inspecting} />
             <RunControls />
           </div>

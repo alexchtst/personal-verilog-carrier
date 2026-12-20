@@ -16,6 +16,7 @@ export type Entry = {
   // Not named "root", which older data used for folders with the user's own files.
   rootFolder?: string
   files?: FileNode[] // projects only, the files shown from the root folder
+  headers?: string[] // projects only, the .vh files that every module includes
   project?: string // docs only, the id of the project with the modules
 }
 type Entries = Record<EntryKind, Entry[]>
@@ -136,7 +137,7 @@ export function setProjectRoot(
   rootFolder: string,
   files: FileNode[]
 ) {
-  update("projects", id, { rootFolder, files })
+  update("projects", id, { rootFolder, files, headers: [] })
 }
 
 export function setDocFolder(id: string, rootFolder: string) {
@@ -154,6 +155,23 @@ export function addProjectFiles(id: string, nodes: FileNode[]) {
     ({ path }) => !files.some((file) => file.path === path)
   )
   update("projects", id, { files: [...files, ...added] })
+}
+
+// The same, where only the folder of the project is known.
+export function addFilesIn(root: string, nodes: FileNode[]) {
+  for (const { id, rootFolder } of entries.projects) {
+    if (rootFolder === root) addProjectFiles(id, nodes)
+  }
+}
+
+const projectIn = (root: string) =>
+  entries.projects.find(({ rootFolder }) => rootFolder === root)
+
+export const filesIn = (root: string) => projectIn(root)?.files ?? []
+export const headersOf = (root: string) => projectIn(root)?.headers ?? []
+
+export function setProjectHeaders(id: string, headers: string[]) {
+  update("projects", id, { headers })
 }
 
 // Takes a file, or a folder with everything in it, off the project's list. The

@@ -6,20 +6,30 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language"
 import { tcl } from "@codemirror/legacy-modes/mode/tcl"
-import { verilog } from "@codemirror/legacy-modes/mode/verilog"
 import { EditorState, type Extension } from "@codemirror/state"
 import { EditorView, keymap, scrollPastEnd } from "@codemirror/view"
 import { highlightCode, tags } from "@lezer/highlight"
 import { basicSetup } from "codemirror"
 
+import { tclFolding, verilogFolding } from "@/lib/project/code-folds"
+import { verilogCompletion } from "@/lib/project/completion"
 import { isEditable } from "@/lib/project/files"
+import { findPanel } from "@/lib/project/find-panel"
 import { noteMarks } from "@/lib/notes/note-marks"
+import { typingEffects } from "@/lib/project/typing-effects"
+import { verilogSyntax } from "@/lib/project/verilog-syntax"
+import { summonCompletion } from "@/lib/testbench/summon-editor"
 
 function mix(color: string, percent: number) {
   return `color-mix(in oklab, ${color} ${percent}%, transparent)`
 }
 
-// Uses the app's colors, so it follows light, dark and neon by itself.
+// lucide's chevron-down.
+const CHEVRON = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'
+)}")`
+
+// Uses the app's colors, so it follows light, dark and glow by itself.
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "0.8125rem" },
   "&.cm-focused": { outline: "none" },
@@ -57,6 +67,35 @@ const theme = EditorView.theme({
     backgroundColor: "var(--primary)",
     color: "var(--primary-foreground)",
   },
+  // Arrows as in VS Code, instead of the ⌄ and › characters. Faint until the
+  // mouse is on the gutter, except where a block is folded.
+  ".cm-foldGutter .cm-gutterElement": {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "1.1rem",
+  },
+  ".cm-foldGutter span": {
+    display: "block",
+    width: "0.9rem",
+    height: "0.9rem",
+    fontSize: "0",
+    cursor: "pointer",
+    backgroundColor: "currentColor",
+    mask: `${CHEVRON} center / contain no-repeat`,
+    opacity: "0.35",
+    transition: "opacity 120ms, transform 120ms, color 120ms",
+  },
+  ".cm-gutters:hover .cm-foldGutter span": { opacity: "0.8" },
+  ".cm-foldGutter span:hover": {
+    opacity: "1 !important",
+    color: "var(--foreground)",
+  },
+  '.cm-foldGutter span[title="Unfold line"]': {
+    transform: "rotate(-90deg)",
+    opacity: "1",
+    color: "var(--primary)",
+  },
   ".cm-foldPlaceholder": {
     backgroundColor: "var(--muted)",
     color: "var(--muted-foreground)",
@@ -67,10 +106,6 @@ const theme = EditorView.theme({
   ".cm-selectionMatch": {
     backgroundColor: mix("var(--color-green-500)", 25),
   },
-  ".cm-searchMatch": { backgroundColor: mix("var(--color-yellow-500)", 35) },
-  ".cm-searchMatch-selected": {
-    backgroundColor: mix("var(--color-orange-500)", 55),
-  },
   "&.cm-focused .cm-matchingBracket": {
     backgroundColor: mix("var(--color-teal-500)", 35),
   },
@@ -79,31 +114,61 @@ const theme = EditorView.theme({
   },
 })
 
+// Light and dark keep a few colors, Brainrot Mode has a color for every kind.
+const keyword = "glow-text text-blue-700 dark:text-blue-400"
+const meta = "glow-text text-purple-700 dark:text-purple-400"
 const highlighting = HighlightStyle.define([
-  {
-    tag: tags.keyword,
-    class: "text-blue-700 dark:text-blue-400 neon:text-fuchsia-400",
-  },
+  // module, endmodule, function, generate
+  { tag: tags.keyword, class: `${keyword} glow:text-rose-500` },
+  // if, always, assign, begin
+  { tag: tags.controlKeyword, class: `${keyword} glow:text-fuchsia-400` },
+  // input, wire, reg, parameter
+  { tag: tags.typeName, class: `${keyword} glow:text-cyan-300` },
+  // posedge, negedge
+  { tag: tags.modifier, class: `${keyword} glow:text-amber-400` },
   {
     tag: tags.comment,
-    class: "text-green-700 dark:text-green-500 neon:text-violet-400",
+    class:
+      "text-green-700 dark:text-green-500 glow:text-indigo-300/60 glow:italic",
   },
   {
     tag: tags.string,
-    class: "text-red-700 dark:text-red-400 neon:text-yellow-300",
+    class: "glow-text text-red-700 dark:text-red-400 glow:text-orange-300",
   },
   {
     tag: tags.number,
-    class: "text-teal-700 dark:text-teal-400 neon:text-lime-300",
+    class: "glow-text text-teal-700 dark:text-teal-400 glow:text-yellow-300",
   },
-  // Operators and system tasks ($display).
+  // = <= + ==
+  { tag: [tags.meta, tags.operator], class: `${meta} glow:text-sky-400` },
+  // $display, $finish
   {
-    tag: tags.meta,
-    class: "text-purple-700 dark:text-purple-400 neon:text-cyan-300",
+    tag: tags.standard(tags.function(tags.variableName)),
+    class: `${meta} glow:text-lime-300`,
+  },
+  // `timescale, `define
+  { tag: tags.processingInstruction, class: `${meta} glow:text-violet-400` },
+  // The name after module, function and task.
+  {
+    tag: tags.definition(tags.className),
+    class: "glow-text glow:text-emerald-300",
+  },
+  // .clk(clk)
+  { tag: tags.propertyName, class: "glow-text glow:text-teal-300" },
+  // IDLE_STATE, ADDR_WIDTH
+  {
+    tag: tags.constant(tags.variableName),
+    class: "glow-text glow:text-pink-300",
+  },
+  { tag: tags.bracket, class: "glow:text-blue-300" },
+  // Tcl commands
+  {
+    tag: tags.standard(tags.variableName),
+    class: `${meta} glow:text-lime-300`,
   },
 ])
 
-const verilogLanguage = StreamLanguage.define(verilog)
+const verilogLanguage = StreamLanguage.define(verilogSyntax)
 
 // A piece of Verilog for outside an editor, with the same colors.
 export function highlightVerilog(code: string) {
@@ -119,8 +184,9 @@ export function highlightVerilog(code: string) {
 }
 
 function languageOf(path: string): Extension {
-  if (/\.(v|vh|sv|svh)$/i.test(path)) return verilogLanguage
-  if (/\.(tcl|xdc|sdc)$/i.test(path)) return StreamLanguage.define(tcl)
+  if (/\.(v|vh|sv|svh)$/i.test(path)) return [verilogLanguage, verilogFolding]
+  if (/\.(tcl|xdc|sdc)$/i.test(path))
+    return [StreamLanguage.define(tcl), tclFolding]
   return []
 }
 
@@ -128,6 +194,7 @@ function languageOf(path: string): Extension {
 export function codeViewExtensions(path: string): Extension {
   return [
     basicSetup,
+    findPanel,
     languageOf(path),
     syntaxHighlighting(highlighting),
     theme,
@@ -140,16 +207,19 @@ export function codeViewExtensions(path: string): Extension {
 export function codeEditExtensions(path: string): Extension {
   return [
     basicSetup,
+    findPanel,
     keymap.of([indentWithTab]),
     indentUnit.of("    "),
     languageOf(path),
     syntaxHighlighting(highlighting),
     theme,
+    typingEffects,
     EditorView.contentAttributes.of({ "aria-label": path }),
   ]
 }
 
 export function createEditorState(
+  root: string,
   path: string,
   content: string,
   onChange: (state: EditorState) => void,
@@ -163,11 +233,15 @@ export function createEditorState(
       // Before the line numbers. The space below the code is for its last notes.
       isEditable(path) ? [noteMarks, scrollPastEnd()] : [],
       basicSetup,
+      findPanel,
       keymap.of([indentWithTab]),
       indentUnit.of(/^\t/m.test(content) ? "\t" : "    "),
       languageOf(path),
+      summonCompletion(root, path),
+      verilogCompletion(root, path),
       syntaxHighlighting(highlighting),
       theme,
+      typingEffects,
       EditorView.contentAttributes.of({ "aria-label": path }),
       EditorState.readOnly.of(!isEditable(path)),
       EditorView.updateListener.of((update) => onChange(update.state)),

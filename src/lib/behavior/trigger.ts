@@ -14,7 +14,7 @@ import {
   DEFAULT_CYCLES,
   connectionProblem,
   hasConnection,
-  rangeOf,
+  withRange,
   type FlowEdge,
   type FlowNode,
   type ModuleNode,
@@ -50,9 +50,10 @@ export type Bench = {
 
 export const INSTANCE = "dut" // the module under test, also as an id
 
-// The first version had more ways to drive an output.
+// The first version had more ways to drive an output, and a constant had no start.
 type OldDrive =
   | Stimulus
+  | { kind: "constant"; value: string; from?: string; idle?: string }
   | { kind: "reset"; activeLow: boolean; from: string; to: string }
   | { kind: "list"; values: string; repeat: boolean }
   | { kind: "steps" | "random" }
@@ -60,13 +61,20 @@ type OldDrive =
 function currentDrive(drive: OldDrive & { clock?: string }, name: string) {
   const { clock } = drive
   const own = clock ? { clock } : {}
+  const constant = (value: string) => ({
+    ...own,
+    kind: "constant" as const,
+    value,
+    from: "0",
+    idle: "0",
+  })
   switch (drive.kind) {
     case "reset": {
       const { from, to, activeLow } = drive
       const [idle, value] = activeLow ? ["1", "0"] : ["0", "1"]
       const cycles = String(Number(to) - Number(from))
       if (!(Number(cycles) > 0)) {
-        return { ...own, kind: "constant" as const, value: idle }
+        return constant(idle)
       }
       const kind = "pulse" as const
       return { ...own, kind, idle, value, from, cycles, every: "" }
@@ -78,8 +86,7 @@ function currentDrive(drive: OldDrive & { clock?: string }, name: string) {
         .filter(Boolean)
         .map((item) => item.split("*"))
       if (!second) {
-        const value = first?.[0] ?? "0"
-        return { ...own, kind: "constant" as const, value }
+        return constant(first?.[0] ?? "0")
       }
       return {
         ...own,
@@ -97,6 +104,8 @@ function currentDrive(drive: OldDrive & { clock?: string }, name: string) {
       return { ...own, ...newStimulus("counter", name) }
     case "counter":
       return { ...drive, from: drive.from ?? "0" }
+    case "constant":
+      return { ...drive, from: drive.from ?? "0", idle: drive.idle ?? "0" }
     default:
       return drive
   }
@@ -156,8 +165,11 @@ export function clockIn(
   return clocks.find((name) => name === chosen) ?? own ?? clocks.at(0)
 }
 
-const needsClock = ({ kind }: Stimulus) =>
-  kind === "pulse" || kind === "counter"
+// A constant only when it has to wait for its start.
+export const needsClock = (drive: Stimulus) =>
+  drive.kind === "pulse" ||
+  drive.kind === "counter" ||
+  (drive.kind === "constant" && Number(drive.from) > 0)
 
 // The helper's triggers get the clocks of other triggers that they need.
 export function portsOf(trigger: Trigger, clocks: string[]): Port[] {
@@ -375,7 +387,7 @@ export function triggerVerilog(trigger: Trigger, clocks: string[]) {
       counters.set(clock, next)
       sections.push(
         `    // The cycles of ${clock}: 0 before its first posedge
-    reg  [31:0] ${cycle} = 0;
+    reg [31:0] ${cycle} = 0;
     wire [31:0] ${next} = ${cycle} + 1;
     always @(posedge ${clock}) ${cycle} <= ${next};`
       )
@@ -396,9 +408,15 @@ export function triggerVerilog(trigger: Trigger, clocks: string[]) {
   for (const { name, width, drive } of outputs) {
     const clock = clockIn(trigger, clocks, drive.clock) ?? ""
     if (drive.kind === "constant") {
+      const from = Number(drive.from)
+      const value = parseValue(drive.value, width)
       sections.push(
-        `    // ${name}: always the same
-    initial ${name} = ${parseValue(drive.value, width)};`
+        from
+          ? `    // ${name}: the same from cycle ${from} on
+    initial ${name} = ${parseValue(drive.idle, width)};
+    always @(posedge ${clock}) if (${nextOf(clock)} >= ${from}) ${name} <= ${value};`
+          : `    // ${name}: always the same
+    initial ${name} = ${value};`
       )
     } else if (drive.kind === "counter") {
       const from = Number(drive.from)
@@ -440,8 +458,7 @@ export function triggerVerilog(trigger: Trigger, clocks: string[]) {
   }
 
   const declare = ({ name, width, direction }: Port) =>
-    `    ${direction === "output" ? "output reg " : "input  wire"} ${rangeOf(width)}`.trimEnd() +
-    ` ${name}`
+    `    ${direction === "output" ? "output reg" : "input wire"} ${withRange(width, name)}`
   return `\`timescale 1ns / 1ps
 
 module ${module} (

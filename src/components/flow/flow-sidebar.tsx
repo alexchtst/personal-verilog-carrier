@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
   BoxIcon,
+  FlaskConicalIcon,
   PlusIcon,
   RefreshCwIcon,
   TimerIcon,
@@ -13,11 +14,16 @@ import { DesignItem } from "@/components/flow/flow-design-item"
 import { NameForm } from "@/components/common/name-form"
 import { NavLink } from "@/components/common/nav-link"
 import {
+  NewTestbench,
+  TestbenchMenu,
+} from "@/components/testbench/testbench-menu"
+import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
   Sidebar,
   SidebarContent,
@@ -34,7 +40,7 @@ import {
 } from "@/components/ui/sidebar"
 import { entryPath, type Entry } from "@/lib/project/entries"
 import { errorMessage } from "@/lib/project/files-api"
-import type { ModuleInfo } from "@/lib/flow/flow-design"
+import { CLOCK_GENERATOR, type ModuleInfo } from "@/lib/flow/flow-design"
 import {
   addModule,
   createDesign,
@@ -51,8 +57,10 @@ export function FlowSidebar({ project }: { project: Entry }) {
   const navigate = useNavigate()
   const { design: openName, block, run } = useParams({ strict: false })
   const { setOpenMobile } = useSidebar()
-  const { design, designs, runs, modules, loading, modulesError } = useFlow()
+  const { design, designs, testbenches, runs, modules, loading, modulesError } =
+    useFlow()
   const [dialogOpen, setDialogOpen] = React.useState(false)
+  const [naming, setNaming] = React.useState(false)
   const [error, setError] = React.useState("")
   const path = entryPath("projects", project.id)
   // Not while the page shows the inside of a block or a simulation.
@@ -81,6 +89,26 @@ export function FlowSidebar({ project }: { project: Entry }) {
     if (module) return `${module.file} already has a module named ${name}.`
     return moduleNameError(name)
   }
+
+  const plain = designs.filter((name) => !testbenches.includes(name))
+  const listOf = (names: string[]) =>
+    root &&
+    names.map((name) => (
+      <DesignItem
+        key={name}
+        root={root}
+        name={name}
+        path={`${path}/flow-generator/${name}`}
+        runs={runs.filter((item) => item.design === name)}
+      />
+    ))
+  // A design can't contain itself.
+  const others = modules.filter(({ name }) => name !== openName)
+  const own = others.filter(({ builtIn, testbench }) => !builtIn && !testbench)
+  // A testbench without ports has nothing to connect.
+  const parts = others.filter(
+    ({ builtIn, testbench, ports }) => builtIn || (testbench && ports.length)
+  )
 
   return (
     <Sidebar>
@@ -112,19 +140,23 @@ export function FlowSidebar({ project }: { project: Entry }) {
             <span className="sr-only">New Design</span>
           </SidebarGroupAction>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {root &&
-                designs.map((name) => (
-                  <DesignItem
-                    key={name}
-                    root={root}
-                    name={name}
-                    path={`${path}/flow-generator/${name}`}
-                    runs={runs.filter((item) => item.design === name)}
-                  />
-                ))}
-            </SidebarMenu>
-            {designs.length === 0 && <Note>No designs yet</Note>}
+            <SidebarMenu>{listOf(plain)}</SidebarMenu>
+            {plain.length === 0 && <Note>No designs yet</Note>}
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Testbenches</SidebarGroupLabel>
+          <SidebarGroupAction
+            title="New Testbench"
+            disabled={!root}
+            onClick={() => setNaming(true)}
+          >
+            <PlusIcon />
+            <span className="sr-only">New Testbench</span>
+          </SidebarGroupAction>
+          <SidebarGroupContent>
+            <SidebarMenu>{listOf(testbenches)}</SidebarMenu>
+            {testbenches.length === 0 && <Note>No testbenches yet</Note>}
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
@@ -139,18 +171,11 @@ export function FlowSidebar({ project }: { project: Entry }) {
           </SidebarGroupAction>
           <SidebarGroupContent>
             <SidebarMenu>
-              {modules
-                // A design can't contain itself.
-                .filter(({ name, builtIn }) => !builtIn && name !== openName)
-                .map((module) => (
-                  <ModuleItem
-                    key={module.name}
-                    module={module}
-                    canAdd={canAdd}
-                  />
-                ))}
+              {own.map((module) => (
+                <ModuleItem key={module.name} module={module} canAdd={canAdd} />
+              ))}
             </SidebarMenu>
-            {modules.every(({ builtIn }) => builtIn) && (
+            {own.length === 0 && (
               <Note>
                 {loading ? "Reading the files…" : "No modules in rtl yet"}
               </Note>
@@ -158,20 +183,39 @@ export function FlowSidebar({ project }: { project: Entry }) {
             {modulesError && <Note>{modulesError}</Note>}
           </SidebarGroupContent>
         </SidebarGroup>
-        {modules.some(({ builtIn }) => builtIn) && (
+        {parts.length > 0 && (
           <SidebarGroup>
             <SidebarGroupLabel>Simulation</SidebarGroupLabel>
+            {root && (
+              <TestbenchMenu
+                root={root}
+                projectId={project.id}
+                onSaved={async (module) => {
+                  await loadProject(root)
+                  addModule(module)
+                }}
+              >
+                <DropdownMenuTrigger
+                  render={
+                    <SidebarGroupAction title="New Memory Reader or Data Streamer" />
+                  }
+                >
+                  <PlusIcon />
+                  <span className="sr-only">
+                    New Memory Reader or Data Streamer
+                  </span>
+                </DropdownMenuTrigger>
+              </TestbenchMenu>
+            )}
             <SidebarGroupContent>
               <SidebarMenu>
-                {modules
-                  .filter(({ builtIn }) => builtIn)
-                  .map((module) => (
-                    <ModuleItem
-                      key={module.name}
-                      module={module}
-                      canAdd={canAdd}
-                    />
-                  ))}
+                {parts.map((module) => (
+                  <ModuleItem
+                    key={module.name}
+                    module={module}
+                    canAdd={canAdd}
+                  />
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -179,6 +223,15 @@ export function FlowSidebar({ project }: { project: Entry }) {
       </SidebarContent>
       <SidebarRail />
 
+      {root && (
+        <NewTestbench
+          root={root}
+          projectId={project.id}
+          open={naming}
+          onOpenChange={setNaming}
+          getError={getNameError}
+        />
+      )}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -200,7 +253,7 @@ export function FlowSidebar({ project }: { project: Entry }) {
 
 // Click or drag it to the canvas.
 function ModuleItem({
-  module: { name, file, builtIn, error },
+  module: { name, file, testbench, error },
   canAdd,
 }: {
   module: ModuleInfo
@@ -224,8 +277,10 @@ function ModuleItem({
       >
         {error ? (
           <TriangleAlertIcon className="text-destructive" />
-        ) : builtIn ? (
+        ) : name === CLOCK_GENERATOR ? (
           <TimerIcon />
+        ) : testbench ? (
+          <FlaskConicalIcon />
         ) : (
           <BoxIcon />
         )}

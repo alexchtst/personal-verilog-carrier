@@ -149,7 +149,10 @@ export function AddDocDialog({
   const isTaken = (name: string) =>
     files.some((file) => file.name.toLowerCase() === name.toLowerCase())
   const left = entry.project
-    ? modules.filter(({ name, builtIn }) => !builtIn && !isTaken(name))
+    ? modules.filter(
+        ({ name, builtIn, testbench }) =>
+          !builtIn && !testbench && !isTaken(name)
+      )
     : []
 
   async function handleAdd(name: string) {

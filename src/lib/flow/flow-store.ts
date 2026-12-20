@@ -9,11 +9,15 @@ import type {
 import { errorMessage, filesApi } from "@/lib/project/files-api"
 import type { Radix } from "@/lib/waves/vcd"
 import {
+  CLOCK_GENERATOR,
   DEFAULT_CYCLES,
   PORT_HANDLE,
+  clockGenerators,
+  findProblems,
   hasConnection,
   probeKey,
   signalOf,
+  testbenchVerilog,
   type Design,
   type FlowEdge,
   type FlowNode,
@@ -23,8 +27,10 @@ import {
   type Probe,
   type RunSummary,
 } from "@/lib/flow/flow-design"
+import { findLinks, type Link } from "@/lib/flow/flow-connect"
 import { keepApart, toGrid } from "@/lib/flow/flow-layout"
 import { moveRoutes, type Route } from "@/lib/flow/flow-wires"
+import { unitName } from "@/lib/testbench/summon"
 
 // The open design of the flow generator. The sidebar and the canvas both use it,
 // and every change is saved to flow/<name>.json.
@@ -35,6 +41,7 @@ type Flow = {
   design?: Design
   designError?: string
   designs: string[]
+  testbenches: string[] // the designs that become one
   runs: RunSummary[] // of every design
   modules: ModuleInfo[]
   loading: boolean // the modules
@@ -54,6 +61,7 @@ const SAVE_DELAY = 400
 
 let flow: Flow = {
   designs: [],
+  testbenches: [],
   runs: [],
   modules: [],
   loading: false,
@@ -88,7 +96,14 @@ export function useFlow() {
 }
 
 // Without what only matters on the screen, such as the selection.
-function serialize({ nodes, edges, probes, cycles, primaryClock }: Design) {
+function serialize({
+  nodes,
+  edges,
+  probes,
+  cycles,
+  primaryClock,
+  testbench,
+}: Design) {
   const design = {
     version: 1,
     nodes: nodes.map(({ id, type, position, data }) => ({
@@ -110,6 +125,7 @@ function serialize({ nodes, edges, probes, cycles, primaryClock }: Design) {
     probes,
     cycles,
     primaryClock,
+    testbench,
   }
   return JSON.stringify(design, null, 2) + "\n"
 }
@@ -162,6 +178,7 @@ export async function loadProject(root: string) {
       name: undefined,
       design: undefined,
       designs: [],
+      testbenches: [],
       runs: [],
       modules: [],
       notice: undefined,
@@ -171,7 +188,7 @@ export async function loadProject(root: string) {
   update({ loading: true, modulesError: undefined })
   const createdBefore = createdCount
   try {
-    const [{ modules, skipped }, { names }, { runs }] = await Promise.all([
+    const [{ modules, skipped }, found, { runs }] = await Promise.all([
       filesApi.flowModules(root),
       filesApi.flowDesigns(root),
       filesApi.flowRuns(root),
@@ -181,7 +198,10 @@ export async function loadProject(root: string) {
       modules,
       runs,
       // A design made while this was loading can be missing from the answer.
-      designs: createdCount === createdBefore ? names : flow.designs,
+      ...(createdCount === createdBefore && {
+        designs: found.names,
+        testbenches: found.testbenches,
+      }),
       loading: false,
       modulesError: skipped.length
         ? `Not read, because of characters in the name: ${skipped.join(", ")}`
@@ -214,6 +234,7 @@ export async function openDesign(root: string, name?: string) {
       probes = [],
       cycles = DEFAULT_CYCLES,
       primaryClock,
+      testbench,
     } = JSON.parse(content) as Design
     if (![nodes, edges, probes].every(Array.isArray)) {
       throw new Error(`flow/${name}.json isn't a design.`)
@@ -227,6 +248,7 @@ export async function openDesign(root: string, name?: string) {
       probes,
       cycles,
       primaryClock,
+      testbench,
     }
     savedContent = serialize(design)
     update({ design })
@@ -242,16 +264,69 @@ export async function openDesign(root: string, name?: string) {
   }
 }
 
-export async function createDesign(root: string, name: string) {
+// A testbench starts with a clock. Its ports are read when it's opened.
+export async function createDesign(
+  root: string,
+  name: string,
+  testbench = false
+) {
+  const { names } = await filesApi.flowDesigns(root)
+  if (names.includes(name)) {
+    throw new Error(`There already is a design named ${name}.`)
+  }
+  const clock: ModuleNode = {
+    id: crypto.randomUUID(),
+    type: "module",
+    position: { x: 0, y: 0 },
+    data: {
+      module: CLOCK_GENERATOR,
+      name: `u_${CLOCK_GENERATOR}`,
+      params: {},
+      ports: [],
+    },
+  }
   await filesApi.flowSave(
     root,
     name,
-    serialize({ nodes: [], edges: [], probes: [], cycles: DEFAULT_CYCLES })
+    serialize({
+      nodes: testbench ? [clock] : [],
+      edges: [],
+      probes: [],
+      cycles: DEFAULT_CYCLES,
+      ...(testbench && { testbench }),
+    })
   )
+  if (flow.root !== root) return // then it's read with the project
   createdCount++
   update({
-    designs: [...flow.designs.filter((item) => item !== name), name].sort(),
+    designs: [...flow.designs, name].sort(),
+    ...(testbench && { testbenches: [...flow.testbenches, name].sort() }),
   })
+}
+
+// Adds the lines that the names of the pins ask for. Gives how many.
+export function connectByName() {
+  if (!flow.design) return 0
+  const links = findLinks(flow.design, { loose: true })
+  if (links.length) {
+    change({ edges: [...flow.design.edges, ...links.map(edgeOf)] })
+  }
+  return links.length
+}
+
+// Writes the open testbench to tb/<name>.v.
+export async function generateTestbench(isNew: boolean, overwrite = false) {
+  const { root, name, design } = flow
+  if (!root || !name || !design) throw new Error("There is no testbench open.")
+  const errors = findProblems(design).filter(({ level }) => level === "error")
+  if (errors.length) throw new Error(errors.map(({ text }) => text).join("\n"))
+  if (!clockGenerators(design).length) {
+    throw new Error(
+      `Add ${CLOCK_GENERATOR} from Simulation in the sidebar first, a testbench needs its clock.`
+    )
+  }
+  const verilog = testbenchVerilog(name, design)
+  return filesApi.testbenchSave(root, name, verilog, { isNew, overwrite })
 }
 
 // What a block takes over from its module. When the ports can't be read, it keeps
@@ -274,7 +349,7 @@ async function refreshPorts() {
       let info = modules.find((item) => item.name === module)
       if (!info)
         return {
-          error: `Module ${module} isn't in rtl or memory/rtl.`,
+          error: `Module ${module} isn't in rtl, memory/rtl or tb.`,
           warnings: [],
         }
       if (Object.keys(params).length) {
@@ -433,7 +508,7 @@ export async function stopRun() {
   if (root && name) await filesApi.flowStop(root, name).catch(() => {})
 }
 
-function edgeOf(connection: Connection): FlowEdge {
+function edgeOf(connection: Connection | Link): FlowEdge {
   return { id: crypto.randomUUID(), ...connection }
 }
 
@@ -465,7 +540,10 @@ const deselected = (nodes: FlowNode[]) =>
 export function addModule(module: string, position?: XYPosition) {
   const info = flow.modules.find((item) => item.name === module)
   if (!flow.design || !info) return
-  const { nodes } = flow.design
+  const { nodes, edges, testbench } = flow.design
+  const taken = takenNames(flow.design)
+  // In a testbench: what is tested is a unit under test, its parts aren't.
+  const isUnit = testbench && !info.builtIn && !info.testbench
   const node: ModuleNode = {
     id: crypto.randomUUID(),
     type: "module",
@@ -474,14 +552,18 @@ export function addModule(module: string, position?: XYPosition) {
     selected: true,
     data: {
       module,
-      name: freeName(`u_${module}`, takenNames(flow.design)),
+      name: isUnit
+        ? unitName(module, (name) => taken.has(name))
+        : freeName(`u_${module}`, taken),
       params: {},
       ports: info.ports,
       error: info.error,
       warnings: info.warnings,
     },
   }
-  change({ nodes: [...deselected(nodes), node] })
+  const design = { ...flow.design, nodes: [...deselected(nodes), node] }
+  const links = testbench ? findLinks(design, { only: node.id }) : []
+  change({ nodes: design.nodes, edges: [...edges, ...links.map(edgeOf)] })
 }
 
 export function changeModuleName(id: string, name: string) {

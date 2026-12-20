@@ -4,7 +4,15 @@ import os from "node:os"
 import path from "node:path"
 
 import type { RunSignal, RunStatus } from "../src/lib/flow/flow-design.ts"
-import { LIBRARY, filesFor, icarus, type Source } from "./flow.ts"
+import { includesIn } from "../src/lib/project/headers.ts"
+import {
+  LIBRARY,
+  filesFor,
+  findHeaders,
+  icarus,
+  includeFolders,
+  type Source,
+} from "./flow.ts"
 import { UserError, regularFile, resolveInRoot, versionOf } from "./shared.ts"
 
 // Simulates with Icarus Verilog. What is generated for a run and its results are
@@ -140,10 +148,9 @@ export async function runSimulation({
 
   // Built-in modules are copied, they aren't part of the project.
   async function writeFiles(list: Source[]) {
-    const folders = new Set(
-      sources
-        .filter(({ builtIn }) => !builtIn)
-        .map((source) => path.posix.dirname(source.path))
+    const folders = await includeFolders(
+      root,
+      sources.filter(({ builtIn }) => !builtIn)
     )
     const paths: string[] = []
     for (const source of list) {
@@ -160,7 +167,7 @@ export async function runSimulation({
       "// Run it from the root of the project.",
       // For files that don't have their own.
       "+timescale+1ns/1ps",
-      ...[...folders].map((item) => `+incdir+${item}`),
+      ...folders.map((item) => `+incdir+${item}`),
       ...paths,
       ...[...generated, `${top}.v`].map((file) => `${relative}/${file}`),
     ]
@@ -233,7 +240,28 @@ export async function runSimulation({
     if (builtIn) continue
     versions[file] = versionOf(await fs.readFile(path.join(root, file)))
   }
+  // The results are also old when a constant changes.
+  for (const file of await usedHeaders(root, Object.keys(versions))) {
+    versions[file] = versionOf(await fs.readFile(path.join(root, file)))
+  }
   return { status, signals, files: versions }
+}
+
+// The headers that these files include, also in each other.
+async function usedHeaders(root: string, files: string[]) {
+  const headers = await findHeaders(root)
+  const used = new Set<string>()
+  const open = [...files]
+  for (let file = open.pop(); file !== undefined; file = open.pop()) {
+    const text = await fs.readFile(path.join(root, file), "utf8")
+    const names = new Set(includesIn(text).map(({ name }) => name))
+    for (const header of headers) {
+      if (used.has(header) || !names.has(path.posix.basename(header))) continue
+      used.add(header)
+      open.push(header)
+    }
+  }
+  return used
 }
 
 // Reads at most `limit` bytes, and nothing when the file isn't there.

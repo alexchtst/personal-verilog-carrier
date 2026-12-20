@@ -1,18 +1,22 @@
 import * as React from "react"
 import {
   ChevronRightIcon,
+  FileBracesIcon,
   FileIcon,
   FilePlusIcon,
+  FlaskConicalIcon,
   FolderIcon,
   FolderPlusIcon,
 } from "lucide-react"
 
 import { DeleteFolder } from "@/components/project/delete-folder"
 import { FileMenu } from "@/components/project/file-menu"
+import { HeaderButton } from "@/components/project/header-dialog"
 import { NameForm } from "@/components/common/name-form"
 import { ProjectGenerators } from "@/components/project/project-generators"
 import { ProjectOptions } from "@/components/project/project-options"
 import { ProjectTools } from "@/components/project/project-tools"
+import { TestbenchMenu } from "@/components/testbench/testbench-menu"
 import {
   Collapsible,
   CollapsibleContent,
@@ -24,6 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
   Sidebar,
   SidebarContent,
@@ -37,7 +42,8 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { addProjectFiles, type Entry } from "@/lib/project/entries"
+import { addMarkedHeaders } from "@/lib/project/assign-headers"
+import { addProjectFiles, useEntries, type Entry } from "@/lib/project/entries"
 import {
   childrenOf,
   fileName,
@@ -123,12 +129,15 @@ function Tree(props: TreeProps) {
 function File({ node, root, projectId }: TreeProps) {
   const { active } = useOpenFiles(root)
   const { setOpenMobile } = useSidebar()
+  const isMarked = useEntries("projects")
+    .find(({ id }) => id === projectId)
+    ?.headers?.includes(node.path)
   const name = fileName(node.path)
   return (
     <SidebarMenuItem>
       <div className="group/row relative">
         <SidebarMenuButton
-          title={name}
+          title={isMarked ? `${name}, included in every module` : name}
           className="pr-9"
           isActive={node.path === active}
           onClick={() => {
@@ -136,7 +145,7 @@ function File({ node, root, projectId }: TreeProps) {
             setOpenMobile(false)
           }}
         >
-          <FileIcon />
+          {isMarked ? <FileBracesIcon /> : <FileIcon />}
           <span>{name}</span>
         </SidebarMenuButton>
         <div className={actionsClass}>
@@ -170,7 +179,11 @@ function Folder({ node, files, root, projectId }: TreeProps) {
                 title={name}
                 // Leaves room for the action icons.
                 className={
-                  canDelete ? "pr-22 md:pr-18" : canCreate ? "pr-14" : undefined
+                  canDelete || node.path === "tb" || node.path === "rtl"
+                    ? "pr-22 md:pr-18"
+                    : canCreate
+                      ? "pr-14"
+                      : undefined
                 }
               />
             }
@@ -181,12 +194,34 @@ function Folder({ node, files, root, projectId }: TreeProps) {
           </CollapsibleTrigger>
           {canCreate && (
             <div className={actionsClass}>
+              {node.path === "tb" && (
+                <TestbenchMenu
+                  root={root}
+                  projectId={projectId}
+                  onCreated={() => setOpen(true)}
+                >
+                  <DropdownMenuTrigger
+                    title="Memory Reader, Data Streamer or Testbench"
+                    aria-label="Make something for tb"
+                    className={actionClass}
+                  >
+                    <FlaskConicalIcon />
+                  </DropdownMenuTrigger>
+                </TestbenchMenu>
+              )}
               <CreateActions
                 folder={node.path}
                 root={root}
                 projectId={projectId}
                 onCreated={() => setOpen(true)}
               />
+              {node.path === "rtl" && (
+                <HeaderButton
+                  root={root}
+                  projectId={projectId}
+                  className={actionClass}
+                />
+              )}
               {canDelete && (
                 <DeleteFolder
                   folder={node.path}
@@ -255,6 +290,7 @@ function CreateActions({
     try {
       const { path } = await filesApi.create(root, folder, name, isFolder)
       addProjectFiles(projectId, [{ path, folder: isFolder }])
+      if (!isFolder) await addMarkedHeaders(root, path)
       setDialogOpen(false)
       onCreated()
       if (!isFolder) openFile(root, path, true)

@@ -1,9 +1,8 @@
 import * as React from "react"
-import { EditorState } from "@codemirror/state"
-import { EditorView } from "@codemirror/view"
 import { PencilIcon, Undo2Icon, XIcon } from "lucide-react"
 
 import { BehaviorInputs } from "@/components/behavior/behavior-inputs"
+import { Code, GeneratedCode } from "@/components/common/code-view"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -22,10 +21,6 @@ import {
   setEditing,
   writeByHand,
 } from "@/lib/behavior/behavior-store"
-import {
-  codeEditExtensions,
-  codeViewExtensions,
-} from "@/lib/project/codemirror"
 import type { ModuleInfo } from "@/lib/flow/flow-design"
 import { useFlow } from "@/lib/flow/flow-store"
 import {
@@ -147,6 +142,7 @@ export function TriggerPanel({
               )}
               clocks={clocks}
               errors={errors}
+              onChange={(outputs) => changeTrigger(id, { outputs })}
             />
             <p className="text-xs text-muted-foreground">
               Values change just after a posedge, so the module reads them at
@@ -209,47 +205,5 @@ export function TriggerPanel({
         </DialogContent>
       </Dialog>
     </aside>
-  )
-}
-
-const GeneratedCode = (props: { path: string; text: string }) => (
-  <Code key={props.text} {...props} />
-)
-
-// Only starts with the text, after that the editor has its own.
-function Code({
-  path,
-  text,
-  onChange,
-}: {
-  path: string
-  text: string
-  onChange?: (text: string) => void // without it, it can only be read
-}) {
-  const start = React.useRef({ path, text, onChange })
-  React.useEffect(() => {
-    start.current.onChange = onChange
-  })
-  const attach = React.useCallback((parent: HTMLDivElement) => {
-    const { path, text, onChange } = start.current
-    const view = new EditorView({
-      parent,
-      state: EditorState.create({
-        doc: text,
-        extensions: onChange
-          ? [
-              codeEditExtensions(path),
-              EditorView.updateListener.of((update) => {
-                if (!update.docChanged) return
-                start.current.onChange?.(update.state.doc.toString())
-              }),
-            ]
-          : codeViewExtensions(path),
-      }),
-    })
-    return () => view.destroy()
-  }, [])
-  return (
-    <div ref={attach} className="min-h-0 flex-1 overflow-hidden font-mono" />
   )
 }

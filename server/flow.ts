@@ -5,6 +5,7 @@ import path from "node:path"
 
 import {
   GENERATED_MARK,
+  type Design,
   type Internals,
   type ModuleInfo,
   type Parameter,
@@ -22,7 +23,12 @@ const DESIGNS = "flow"
 // Modules that every project can use, such as the clock generator.
 export const LIBRARY = path.join(import.meta.dirname, "library")
 
-export type Source = { path: string; modules: string[]; builtIn?: boolean }
+export type Source = {
+  path: string
+  modules: string[]
+  builtIn?: boolean
+  testbench?: boolean // from tb
+}
 
 function checkName(name: string) {
   const error = moduleNameError(name)
@@ -53,12 +59,16 @@ export function icarus(root: string, args: string[]) {
   })
 }
 
-// Every Verilog file in rtl and memory/rtl, with the modules it holds, and the
+// Every Verilog file in rtl, memory/rtl and tb, with the modules it holds, and the
 // built-in ones. The project wins when it has a module with the same name.
 export async function findSources(root: string) {
   const nodes = [
     ...(await nodesIn(root, "rtl")),
     ...(await nodesIn(root, "memory/rtl")),
+    ...(await nodesIn(root, "tb")).map((node) => ({
+      ...node,
+      testbench: true,
+    })),
   ]
   const builtIn = (await fs.readdir(LIBRARY)).map((file) => ({
     path: path.join(LIBRARY, file),
@@ -101,6 +111,28 @@ const fileLabel = (source: Source) =>
 const foldersOf = (sources: Source[]) => [
   ...new Set(sources.map((source) => path.posix.dirname(source.path))),
 ]
+
+// The header files (.vh) of a project.
+export async function findHeaders(root: string) {
+  const nodes = await Promise.all(
+    ["rtl", "memory/rtl", "tb"].map((folder) => nodesIn(root, folder))
+  )
+  return nodes
+    .flat()
+    .filter(({ path: file }) => /^[\w./+-]+\.s?vh$/i.test(file))
+    .map(({ path: file }) => file)
+}
+
+// Where `include looks: next to the sources, and in folders with only headers.
+export async function includeFolders(root: string, sources: Source[]) {
+  const headers = await findHeaders(root)
+  return [
+    ...new Set([
+      ...foldersOf(sources),
+      ...headers.map((file) => path.posix.dirname(file)),
+    ]),
+  ]
+}
 
 // The files that the modules need, also indirectly. Every name in a file that
 // is declared in another one counts. Packages come first, as Icarus wants.
@@ -149,7 +181,9 @@ async function compile(
 ) {
   const files = sources.map((source) => source.path)
   const folders = foldersOf(sources)
-  const includes = folders.map((folder) => `-I${folder}`)
+  const includes = (await includeFolders(root, sources)).map(
+    (folder) => `-I${folder}`
+  )
   const common = [...args, ...includes, "-s", module]
 
   const all = await icarus(root, [...common, ...files])
@@ -349,7 +383,7 @@ async function examine(
   }
   const source = sources.find(({ modules }) => modules.includes(module))
   if (!source)
-    throw new UserError(`Module ${module} isn't in rtl or memory/rtl.`)
+    throw new UserError(`Module ${module} isn't in rtl, memory/rtl or tb.`)
 
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "flow-"))
   try {
@@ -381,7 +415,9 @@ async function examine(
     if (header) {
       const headerFile = path.join(folder, "header.sv")
       await fs.writeFile(headerFile, header)
-      const includes = foldersOf(sources).map((item) => `-I${item}`)
+      const includes = (await includeFolders(root, sources)).map(
+        (item) => `-I${item}`
+      )
       const all = [...args, ...includes, "-s", module, headerFile]
       if ((await icarus(root, all)).ok) {
         return { ...failed, scopes: await read(), isPartial: true }
@@ -410,6 +446,7 @@ async function analyze(
     name: module,
     file: fileLabel(source),
     builtIn: source.builtIn,
+    testbench: source.testbench,
     ports: top?.ports ?? [],
     // Text can't be changed in the app.
     parameters: (top?.parameters ?? [])
@@ -495,7 +532,16 @@ export async function listDesigns(root: string) {
   const names = nodes
     .map(({ path: file }) => /^flow\/(\w+)\.json$/.exec(file)?.[1])
     .filter((name) => name !== undefined)
-  return { names }
+  const testbenches: string[] = []
+  for (const name of names) {
+    try {
+      const { content } = await loadDesign(root, name)
+      if ((JSON.parse(content) as Design).testbench) testbenches.push(name)
+    } catch {
+      // Damaged, opening it says so.
+    }
+  }
+  return { names, testbenches }
 }
 
 function designFile(root: string, name: string) {

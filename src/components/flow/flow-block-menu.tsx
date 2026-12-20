@@ -5,10 +5,12 @@ import {
   CpuIcon,
   EllipsisVerticalIcon,
   Settings2Icon,
+  SlidersHorizontalIcon,
   Trash2Icon,
 } from "lucide-react"
 
 import { NavLink } from "@/components/common/nav-link"
+import { SimDialog, type SimRequest } from "@/components/testbench/sim-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -32,7 +34,13 @@ import {
   clockGenerators,
   type ModuleNode,
 } from "@/lib/flow/flow-design"
-import { changeParam, setPrimaryClock, useFlow } from "@/lib/flow/flow-store"
+import {
+  changeParam,
+  loadProject,
+  setPrimaryClock,
+  useFlow,
+} from "@/lib/flow/flow-store"
+import { isSimModule } from "@/lib/testbench/sim-module"
 
 type BlockProps = { id: string; data: ModuleNode["data"] }
 
@@ -44,6 +52,9 @@ export function BlockMenu({ id, data }: BlockProps) {
   // Keeps the content in place while the dialog animates out.
   const [shown, setShown] = React.useState<"delete" | "settings">("settings")
   const path = `${entryPath("projects", projectId)}/flow-generator/${design}`
+  const { root, modules } = useFlow()
+  const [request, setRequest] = React.useState<SimRequest>()
+  const info = modules.find(({ name }) => name === data.module)
 
   function open(next: "delete" | "settings") {
     setShown(next)
@@ -78,6 +89,12 @@ export function BlockMenu({ id, data }: BlockProps) {
             <Settings2Icon />
             Settings
           </DropdownMenuItem>
+          {info?.testbench && isSimModule(info.name) && (
+            <DropdownMenuItem onClick={() => setRequest({ path: info.file })}>
+              <SlidersHorizontalIcon />
+              Change Data
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             title="See internal data build"
             render={<NavLink url={`${path}/sidb/${data.name}`} />}
@@ -96,6 +113,18 @@ export function BlockMenu({ id, data }: BlockProps) {
           )}
         </DialogContent>
       </Dialog>
+      {root && (
+        <SimDialog
+          request={request}
+          root={root}
+          projectId={projectId}
+          onClose={() => setRequest(undefined)}
+          onSaved={() => {
+            setRequest(undefined)
+            loadProject(root)
+          }}
+        />
+      )}
     </>
   )
 }
@@ -144,7 +173,7 @@ function BlockSettings({ id, data }: BlockProps) {
         <DialogTitle>Settings of {data.name}</DialogTitle>
         <DialogDescription className="wrap-anywhere">
           {info?.file ?? data.module}
-          {info?.builtIn && data.module === CLOCK_GENERATOR && (
+          {data.module === CLOCK_GENERATOR && (
             <>
               , for simulation only. A cycle starts at every posedge of clk.
               Both resets are on from cycle RST_START until cycle RST_END.

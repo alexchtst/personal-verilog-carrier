@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 
 import { NotePane } from "@/components/notes/note-pane"
+import { TestbenchButtons } from "@/components/testbench/editor-buttons"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -19,7 +20,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { showBanner } from "@/lib/banner"
 import { fileName, isEditable } from "@/lib/project/files"
+import { openFind } from "@/lib/project/find-panel"
 import {
   cancelDraft,
   loadNotes,
@@ -42,6 +45,7 @@ import {
 import {
   closeFile,
   isUnsaved,
+  onFileSaved,
   openFile,
   reloadFile,
   saveFile,
@@ -49,6 +53,7 @@ import {
   useOpenFiles,
   type OpenFile,
 } from "@/lib/project/open-files"
+import { isTestbench } from "@/lib/testbench/summon-editor"
 
 // The main area of a project: the open files as tabs, with a code editor.
 export function FileEditor({ root }: { root?: string }) {
@@ -56,20 +61,34 @@ export function FileEditor({ root }: { root?: string }) {
   const file = files.find(({ path }) => path === active)
   const [closing, setClosing] = React.useState("")
   const [closeOpen, setCloseOpen] = React.useState(false)
+  const view = React.useRef<EditorView>(undefined)
 
   React.useEffect(() => {
     if (root) loadNotes(root)
   }, [root])
 
-  // Works anywhere on the page, so the browser's own save dialog never opens.
+  // Work anywhere on the page, so that the browser's own dialogs never open.
   React.useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
         return
       }
-      if (event.key.toLowerCase() !== "s") return
-      event.preventDefault()
-      if (root && file && isUnsaved(file)) saveFile(root, file.path)
+      const key = event.key.toLowerCase()
+      if (key === "s") {
+        event.preventDefault()
+        if (root && file && isUnsaved(file)) saveFile(root, file.path)
+      }
+      // Already done when the editor itself has the focus. Not behind a dialog.
+      const isBehind = document.querySelector("[role=dialog]")
+      if (
+        (key === "f" || key === "h") &&
+        view.current &&
+        !event.defaultPrevented &&
+        !isBehind
+      ) {
+        event.preventDefault()
+        openFind(view.current, key === "h")
+      }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
@@ -115,6 +134,13 @@ export function FileEditor({ root }: { root?: string }) {
               />
             ))}
           </div>
+          {isTestbench(file.path) && (
+            <TestbenchButtons
+              root={root}
+              file={file}
+              getView={() => view.current}
+            />
+          )}
           {isEditable(file.path) && <NoteButtons root={root} file={file} />}
           {isEditable(file.path) ? (
             <Button
@@ -164,6 +190,7 @@ export function FileEditor({ root }: { root?: string }) {
           key={`${file.path}:${file.loadId}`}
           root={root}
           file={file}
+          viewRef={view}
         />
       ) : (
         <div className="flex flex-1 items-center justify-center p-4 text-center text-sm text-muted-foreground">
@@ -320,7 +347,15 @@ function Tab({
 }
 
 // Mounted per file. The text lives in the open files store, this only shows it.
-function CodeEditor({ root, file }: { root: string; file: OpenFile }) {
+function CodeEditor({
+  root,
+  file,
+  viewRef,
+}: {
+  root: string
+  file: OpenFile
+  viewRef: React.RefObject<EditorView | undefined>
+}) {
   const { path } = file
   const [view, setView] = React.useState<EditorView>()
   const notes = useFileNotes(root, path)
@@ -349,10 +384,28 @@ function CodeEditor({ root, file }: { root: string; file: OpenFile }) {
       })
       view.focus()
       setView(view)
-      return () => view.destroy()
+      viewRef.current = view
+      return () => {
+        viewRef.current = undefined
+        view.destroy()
+      }
     },
-    [root, path]
+    [root, path, viewRef]
   )
+
+  // Shiki Fujin, the sealing of a save, in Brainrot Mode.
+  React.useEffect(() => {
+    if (!view) return
+    return onFileSaved((savedRoot, savedPath) => {
+      if (savedRoot === root && savedPath === path) {
+        showBanner(view.dom, "しきふうじん", "SHIKI FUJIN", {
+          tone: "red",
+          shake: true,
+          lang: "ja",
+        })
+      }
+    })
+  }, [view, root, path])
 
   // A note that isn't saved yet also follows the code.
   React.useEffect(() => {

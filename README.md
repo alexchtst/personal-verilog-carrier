@@ -7,10 +7,15 @@ computer and works with the files of your projects directly on disk.
 ## Features
 
 - **Projects**: a folder with `rtl`, `tb` and `memory`, a code editor, and
-  checkpoints of what changed. Existing files are copied in, never moved.
+  checkpoints of what changed. Existing files are copied in, never moved. The
+  editor suggests signals and the constants of header files (`.vh`), which can be
+  included in every module at once.
 - **Memory Generator**: `.mem` files from patterns and formulas, with a report.
 - **Flow Generator**: connect modules on a canvas, run the design and look at the
   result as waves or as a table per clock cycle.
+- **Testbench**: modules for `tb` that read a `.mem` file (`sim_mod_…`) or drive
+  inputs (`sim_trig_…`), a canvas that connects them to the design and becomes
+  `tb/<name>.v`, and Summon in the editor, which adds `spi_burst` as `uut_sb`.
 - **Behavior Inspector**: simulate one module with your own trigger and see all of
   its internal signals.
 - **Scheduling**: flowcharts of the process with sub workflows, a calendar with
@@ -131,7 +136,7 @@ can't: stop the service first.
 ```
 
 `components/` and `lib/` use the same names for a feature: `project`, `memory`,
-`flow`, `behavior`, `waves`, `scheduling`, `notes`, `docs` and `overview` (the pages
+`flow`, `testbench`, `behavior`, `waves`, `scheduling`, `notes`, `docs` and `overview` (the pages
 about all projects).
 
 ## Where your data is

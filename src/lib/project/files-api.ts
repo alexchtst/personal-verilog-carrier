@@ -36,6 +36,16 @@ export type Generated = {
   check?: { ok: boolean; output: string } // from Icarus Verilog
 }
 
+export type SavedTestbench =
+  | { path: string; exists: true } // it wasn't saved, so it has to be asked
+  | {
+      path: string
+      exists: false
+      added: string[] // other files that it needs
+      check: { ok: boolean; output: string } // from Icarus Verilog
+      oldMakefile: boolean // make sim doesn't find other modules in tb
+    }
+
 export type RunResult = {
   info: RunInfo
   changed: string[] // files that changed after the run
@@ -113,7 +123,7 @@ export const filesApi = {
     params: Record<string, string>
   ) => call<Internals>("flowInternals", { root, module, params }),
   flowDesigns: (root: string) =>
-    call<{ names: string[] }>("flowDesigns", { root }),
+    call<{ names: string[]; testbenches: string[] }>("flowDesigns", { root }),
   flowLoad: (root: string, name: string) =>
     call<{ content: string }>("flowLoad", { root, name }),
   flowSave: (root: string, name: string, content: string) =>
@@ -135,6 +145,16 @@ export const filesApi = {
     verilog: string,
     overwrite: boolean
   ) => call<Generated>("flowGenerate", { root, name, verilog, overwrite }),
+  testbenchSave: (
+    root: string,
+    name: string,
+    verilog: string,
+    options: { isNew: boolean; overwrite: boolean }
+  ) =>
+    call<SavedTestbench>("testbenchSave", { root, name, verilog, ...options }),
+  // Copies it to tb, when the project doesn't have it yet.
+  testbenchBuiltIn: (root: string, name: string) =>
+    call<{ path?: string }>("testbenchBuiltIn", { root, name }),
   behavior: (root: string, module: string) =>
     call<{ setup?: Partial<Bench>; result?: BehaviorResult }>("behavior", {
       root,

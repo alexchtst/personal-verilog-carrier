@@ -1,4 +1,4 @@
-import { MoonIcon, SunIcon, ZapIcon } from "lucide-react"
+import { BrainIcon, MoonIcon, SunIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -13,7 +13,8 @@ import { setTheme, themes, useTheme } from "@/lib/theme"
 const options = {
   light: { label: "Light Mode", icon: SunIcon },
   dark: { label: "Dark Mode", icon: MoonIcon },
-  neon: { label: "Neon Mode", icon: ZapIcon },
+  // Glow colors and typing effects, see index.css and typing-effects.ts.
+  glow: { label: "Brainrot Mode", icon: BrainIcon },
 }
 
 export function ThemeMenu() {

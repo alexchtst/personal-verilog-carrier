@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { SidebarMenuButton } from "@/components/ui/sidebar"
+import { showBanner } from "@/lib/banner"
 import {
   errorMessage,
   filesApi,
@@ -42,6 +43,16 @@ export function CheckpointButton({ root }: { root?: string }) {
         }
       }
       setStatus({ step: "done", checkpoint: await filesApi.checkpoint(root) })
+      // Sealed, in Brainrot Mode. It takes the place of the editors' save
+      // banners, from saving the files first.
+      for (const banner of document.querySelectorAll(".fx-banner")) {
+        banner.remove()
+      }
+      showBanner("page", "ふういん", "FUIN", {
+        tone: "red",
+        shake: true,
+        lang: "ja",
+      })
     } catch (reason) {
       setStatus({ step: "failed", error: errorMessage(reason) })
     }

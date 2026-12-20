@@ -69,6 +69,7 @@ async function load(
 ): Promise<OpenFile> {
   const { content, version } = await filesApi.read(root, path)
   const state = createEditorState(
+    root,
     path,
     content,
     (state) => updateFile(root, path, { state }),
@@ -126,6 +127,16 @@ export async function refreshFile(root: string, path: string) {
 }
 
 // Returns whether the file was saved.
+const savedListeners = new Set<(root: string, path: string) => void>()
+
+// For the editor's effect when a file is saved. Returns how to stop.
+export function onFileSaved(listener: (root: string, path: string) => void) {
+  savedListeners.add(listener)
+  return () => {
+    savedListeners.delete(listener)
+  }
+}
+
 export async function saveFile(root: string, path: string, overwrite = false) {
   const file = find(root, path)
   if (!file || file.saving) return false
@@ -149,6 +160,7 @@ export async function saveFile(root: string, path: string, overwrite = false) {
       version: result.version,
     })
     savePlaces(root, path, file.state)
+    savedListeners.forEach((listener) => listener(root, path))
     return true
   } catch (reason) {
     updateFile(root, path, { saving: false, error: errorMessage(reason) })

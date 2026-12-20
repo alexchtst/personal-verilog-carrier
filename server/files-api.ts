@@ -53,6 +53,7 @@ import {
   versionOf,
 } from "./shared.ts"
 import { newFileContent, templateFiles, templateFolders } from "./template.ts"
+import { copyBuiltIn, saveTestbenchFile } from "./testbench.ts"
 
 // Lets the app work with files on this computer, through POST /api/files/<action>.
 
@@ -389,6 +390,20 @@ const actions: Record<string, (body: Body) => Promise<unknown>> = {
     const saved = await saveGenerated(root, name, verilog, !!body.overwrite)
     if (saved.exists) return saved
     return { ...saved, check: await checkDesign(root, name) }
+  },
+
+  // Readers, streamers and testbenches in tb, see testbench.ts.
+  async testbenchSave(body) {
+    const root = await realFolder(text(body, "root"))
+    return saveTestbenchFile(root, text(body, "name"), text(body, "verilog"), {
+      isNew: body.isNew === true,
+      overwrite: body.overwrite === true,
+    })
+  },
+
+  async testbenchBuiltIn(body) {
+    const root = await realFolder(text(body, "root"))
+    return copyBuiltIn(root, text(body, "name"))
   },
 
   // The behavior inspector, see behavior.ts.

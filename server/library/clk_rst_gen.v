@@ -7,13 +7,13 @@
 `timescale 1ns / 1ps
 
 module clk_rst_gen #(
-    parameter real    FREQ_MHZ  = 100.0,
+    parameter real FREQ_MHZ = 100.0,
     parameter integer RST_START = 0,
-    parameter integer RST_END   = 10
+    parameter integer RST_END = 10
 ) (
-    output reg        clk,
-    output reg        rst,    // active high
-    output reg        rst_n,  // active low
+    output reg clk,
+    output reg rst, // active high
+    output reg rst_n, // active low
     output reg [31:0] cycle
 );
 
@@ -32,9 +32,9 @@ module clk_rst_gen #(
     wire [31:0] next = cycle + 1;
 
     initial begin
-        clk   = 1'b0;
+        clk = 1'b0;
         cycle = 32'd0;
-        rst   = RST_START == 0 && RST_END > 0;
+        rst = RST_START == 0 && RST_END > 0;
         rst_n = !(RST_START == 0 && RST_END > 0);
     end
 
@@ -42,7 +42,7 @@ module clk_rst_gen #(
 
     always @(posedge clk) begin
         cycle <= next;
-        rst   <= next >= RST_START && next < RST_END;
+        rst <= next >= RST_START && next < RST_END;
         rst_n <= !(next >= RST_START && next < RST_END);
     end
 

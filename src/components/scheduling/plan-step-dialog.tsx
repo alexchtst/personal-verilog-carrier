@@ -365,7 +365,7 @@ function RegistryItem({
   onBehavior: (module: string) => void
 }) {
   const { modules } = useFlow()
-  const own = modules.filter(({ builtIn }) => !builtIn)
+  const own = modules.filter(({ builtIn, testbench }) => !builtIn && !testbench)
   const file = own.find((other) => other.name === module)?.file
 
   return (

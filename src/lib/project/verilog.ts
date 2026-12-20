@@ -31,6 +31,8 @@ const keywords = new Set(
   xnor xor`.split(/\s+/)
 )
 
+export const isKeyword = (word: string) => keywords.has(word)
+
 // "adder.v" -> "adder". Undefined for files that don't hold a module.
 export function moduleName(fileName: string) {
   return /^(.*)\.s?v$/i.exec(fileName)?.[1]

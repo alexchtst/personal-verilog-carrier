@@ -12,9 +12,13 @@ import {
   type Stimulus,
   type StimulusKind,
 } from "@/lib/behavior/behavior"
-import { changeTrigger } from "@/lib/behavior/behavior-store"
 import { rangeOf, type Port } from "@/lib/flow/flow-design"
-import { clockIn, type Output, type Trigger } from "@/lib/behavior/trigger"
+import {
+  clockIn,
+  needsClock,
+  type Output,
+  type Trigger,
+} from "@/lib/behavior/trigger"
 
 export const selectClass =
   "h-7 min-w-0 rounded-lg border bg-background px-2 text-xs text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -44,13 +48,15 @@ export function BehaviorInputs({
   free,
   clocks,
   errors,
+  onChange,
 }: {
   trigger: Trigger
   free: Port[] // inputs that nothing drives yet
   clocks: string[] // of all triggers
   errors: Record<string, string>
+  onChange: (outputs: Output[]) => void
 }) {
-  const { id, outputs } = trigger
+  const { outputs } = trigger
   const isPlain = ({ name, drive }: Output) =>
     drive.kind !== "clock" && !isResetName(name)
 
@@ -59,15 +65,13 @@ export function BehaviorInputs({
     if (port) {
       const { name, width } = port
       const drive = newStimulus("pulse", name)
-      return changeTrigger(id, {
-        outputs: [...outputs, { name, width, drive }],
-      })
+      return onChange([...outputs, { name, width, drive }])
     }
     const names = [...outputs, ...free].map(({ name }) => name)
     let name = "clk"
     while (names.includes(name)) name = `trigger_${name}`
     const clock = { name, width: 1, drive: newStimulus("clock", name) }
-    changeTrigger(id, { outputs: [clock, ...outputs] })
+    onChange([clock, ...outputs])
   }
 
   return (
@@ -82,16 +86,13 @@ export function BehaviorInputs({
             className={selectClass}
             onChange={(event) => {
               const kind = event.target.value as StimulusKind
-              changeTrigger(id, {
-                outputs: outputs.map((output) =>
+              onChange(
+                outputs.map((output) =>
                   isPlain(output)
-                    ? {
-                        ...output,
-                        drive: changedKind(output, kind),
-                      }
+                    ? { ...output, drive: changedKind(output, kind) }
                     : output
-                ),
-              })
+                )
+              )
             }}
           >
             <option value="" disabled>
@@ -117,13 +118,9 @@ export function BehaviorInputs({
               standardClock={clockIn(trigger, clocks)}
               error={errors[output.name]}
               onChange={(drive) =>
-                changeTrigger(id, {
-                  outputs: outputs.with(index, { ...output, drive }),
-                })
+                onChange(outputs.with(index, { ...output, drive }))
               }
-              onRemove={() =>
-                changeTrigger(id, { outputs: outputs.toSpliced(index, 1) })
-              }
+              onRemove={() => onChange(outputs.toSpliced(index, 1))}
             />
           ))}
         </div>
@@ -179,8 +176,7 @@ function OutputRow({
     width === 1 &&
     (drive.kind === "clock" || isClockName(name) || !clocks.length)
   const kinds = stimulusKinds.filter((kind) => kind !== "clock" || canBeClock)
-  const canChooseClock =
-    clocks.length > 1 && (drive.kind === "pulse" || drive.kind === "counter")
+  const canChooseClock = clocks.length > 1 && needsClock(drive)
 
   return (
     <div className="grid gap-1.5 px-3 py-2">
@@ -335,11 +331,28 @@ function Fields({
         </>
       )
     case "constant":
-      return field(
-        "Value",
-        drive.value,
-        (value) => set({ ...drive, value }),
-        "Always the same"
+      return (
+        <>
+          {field(
+            "Value",
+            drive.value,
+            (value) => set({ ...drive, value }),
+            "From the start cycle until the end"
+          )}
+          {field(
+            "Start cycle",
+            drive.from,
+            (from) => set({ ...drive, from }),
+            "The first cycle with this value. 0: always the same"
+          )}
+          {drive.from.trim() !== "0" &&
+            field(
+              "Value before start",
+              drive.idle,
+              (idle) => set({ ...drive, idle }),
+              "Until the start cycle"
+            )}
+        </>
       )
     case "counter":
       return (

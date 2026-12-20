@@ -24,7 +24,12 @@ export type Stimulus = { clock?: string } & (
       cycles: string // until the end when empty
       every: string // cycles until the next one, only once when empty
     }
-  | { kind: "constant"; value: string }
+  | {
+      kind: "constant"
+      value: string
+      from: string // its first cycle
+      idle: string // the value before that
+    }
   | { kind: "counter"; start: string; step: string; from: string }
   | { kind: "clock"; mhz: string }
 )
@@ -47,7 +52,7 @@ export const isClockName = (name: string) =>
   /(clk|clock)/i.test(name) &&
   !/(en|enable|div|sel|gate|ready|valid)$/i.test(name)
 export const isResetName = (name: string) => /(rst|reset)/i.test(name)
-const isActiveLow = (name: string) =>
+export const isActiveLow = (name: string) =>
   /(_n|_ni|_b|rstn|resetn|_l)$/i.test(name) || /^n_?(rst|reset)/i.test(name)
 
 export function newStimulus(
@@ -64,7 +69,7 @@ export function newStimulus(
       return isActiveLow(name) ? { ...reset, idle: "1", value: "0" } : reset
     }
     case "constant":
-      return { kind, value: "0" }
+      return { kind, value: "0", from: "0", idle: "0" }
     case "counter":
       return { kind, start: "0", step: "1", from: "0" }
     case "clock":
@@ -150,8 +155,13 @@ export function stimulusError(
         ? undefined
         : `Repeat it every ${Number(cycles) + 1} cycles or more.`
     }
-    case "constant":
-      return check(stimulus.value)
+    case "constant": {
+      const { value, from, idle } = stimulus
+      const wrong = check(value)
+      if (wrong) return wrong
+      if (!isCount(from)) return "Use a whole number for the first cycle."
+      return Number(from) ? check(idle) : undefined
+    }
     case "counter":
       return (
         check(stimulus.start) ??

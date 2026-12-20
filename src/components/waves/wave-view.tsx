@@ -346,13 +346,16 @@ function prepare(canvas: HTMLCanvasElement, width: number, height: number) {
   return {
     context,
     colors: {
-      text: color("--foreground"),
+      // Brainrot Mode has its own color for the lines.
+      text: color("--wave") || color("--foreground"),
       muted: color("--muted-foreground"),
       border: color("--border"),
       unknown: color("--destructive"),
       open: "#d97706",
       cursor: "#0ea5e9",
     },
+    // How much the lines glow, see --glow in index.css.
+    glow: parseFloat(color("--glow")) || 0,
   }
 }
 type Drawing = ReturnType<typeof prepare>
@@ -411,7 +414,7 @@ function drawWaves(
   cursor: number,
   radix: Radix
 ) {
-  const { context, colors } = drawing
+  const { context, colors, glow } = drawing
   const { from, to } = view
   const scale = width / (to - from)
 
@@ -419,6 +422,7 @@ function drawWaves(
     const top = row * ROW + 6
     const bottom = (row + 1) * ROW - 7
     const middle = (top + bottom) / 2
+    context.shadowBlur = 0
     context.fillStyle = colors.border
     context.fillRect(0, (row + 1) * ROW - 1, width, 1)
 
@@ -432,6 +436,7 @@ function drawWaves(
       if (stop - start < 1.5 && next < to) {
         // Too many changes to tell apart: one block, then on to the next pixel.
         const pixel = Math.floor(start)
+        context.shadowBlur = 0
         context.fillStyle = colors.muted
         context.fillRect(pixel, top, 2, bottom - top)
         const after = indexAt(times, from + (pixel + 2) / scale)
@@ -450,6 +455,8 @@ function drawWaves(
           : colors.text
       context.strokeStyle = color
       context.fillStyle = color
+      context.shadowColor = color
+      context.shadowBlur = 6 * glow
       context.lineWidth = 1
       context.beginPath()
 
@@ -482,6 +489,8 @@ function drawWaves(
           context.globalAlpha = 1
         }
         context.stroke()
+        // Values stay sharp, only the lines glow.
+        context.shadowBlur = 0
         const text = formatValue(value, bits, isCycle ? "Unsigned" : radix)
         // 6.7 pixels is a little more than one character.
         const room = Math.floor((stop - start - 10) / 6.7)

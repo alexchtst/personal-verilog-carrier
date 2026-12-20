@@ -6,182 +6,735 @@
 
 @custom-variant dark (&:is(.dark *));
 /* Used together with dark, see src/lib/theme.ts. */
-@custom-variant neon (&:is(.neon *));
+@custom-variant glow (&:is(.glow *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Inter Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --font-heading: var(--font-sans);
+  --font-sans: "Inter Variable", sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
-    color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
-.neon {
-    --background: oklch(0.14 0.04 290);
-    --foreground: oklch(0.95 0.03 200);
-    --card: oklch(0.18 0.05 290);
-    --card-foreground: oklch(0.95 0.03 200);
-    --popover: oklch(0.18 0.05 290);
-    --popover-foreground: oklch(0.95 0.03 200);
-    --primary: oklch(0.85 0.16 195);
-    --primary-foreground: oklch(0.16 0.04 290);
-    --secondary: oklch(0.26 0.09 295);
-    --secondary-foreground: oklch(0.95 0.03 200);
-    --muted: oklch(0.23 0.07 293);
-    --muted-foreground: oklch(0.75 0.09 300);
-    --accent: oklch(0.32 0.14 320);
-    --accent-foreground: oklch(0.97 0.03 330);
-    --destructive: oklch(0.7 0.22 15);
-    --border: oklch(0.65 0.25 320 / 40%);
-    --input: oklch(0.65 0.25 320 / 45%);
-    --ring: oklch(0.85 0.16 195);
-    --sidebar: oklch(0.16 0.05 290);
-    --sidebar-foreground: oklch(0.93 0.04 200);
-    --sidebar-primary: oklch(0.7 0.27 330);
-    --sidebar-primary-foreground: oklch(0.99 0 0);
-    --sidebar-accent: oklch(0.3 0.13 318);
-    --sidebar-accent-foreground: oklch(0.97 0.03 330);
-    --sidebar-border: oklch(0.65 0.25 320 / 40%);
-    --sidebar-ring: oklch(0.85 0.16 195);
+/* Synthwave: electric blue, neon red and yellow on deep indigo. */
+.glow {
+  --background: oklch(0.13 0.05 285);
+  --foreground: oklch(0.94 0.03 245);
+  --card: oklch(0.17 0.06 285);
+  --card-foreground: oklch(0.94 0.03 245);
+  --popover: oklch(0.17 0.06 285);
+  --popover-foreground: oklch(0.94 0.03 245);
+  --primary: oklch(0.76 0.17 235);
+  --primary-foreground: oklch(0.15 0.05 285);
+  --secondary: oklch(0.24 0.09 285);
+  --secondary-foreground: oklch(0.94 0.03 245);
+  --muted: oklch(0.22 0.07 285);
+  --muted-foreground: oklch(0.74 0.09 255);
+  --accent: oklch(0.26 0.06 275);
+  --accent-foreground: oklch(0.96 0.02 245);
+  --destructive: oklch(0.66 0.25 18);
+  --border: oklch(0.7 0.17 240 / 35%);
+  --input: oklch(0.7 0.17 240 / 40%);
+  --ring: oklch(0.9 0.18 100);
+  --sidebar: oklch(0.15 0.055 285);
+  --sidebar-foreground: oklch(0.92 0.04 245);
+  --sidebar-primary: oklch(0.66 0.25 15);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  /* Plain, without glow: the active item in the sidebar. */
+  --sidebar-accent: oklch(0.24 0.05 275);
+  --sidebar-accent-foreground: oklch(0.96 0.02 245);
+  --sidebar-border: oklch(0.7 0.17 240 / 35%);
+  --sidebar-ring: oklch(0.9 0.18 100);
+  /* The light around things. */
+  --glow-blue: oklch(0.76 0.17 235);
+  --glow-red: oklch(0.66 0.25 15);
+  --glow-yellow: oklch(0.9 0.18 100);
+  /* The lines in the waves, see wave-view.tsx. */
+  --wave: oklch(0.8 0.15 230);
 }
 
 /* The flow generator's canvas follows the app's colors. */
 .react-flow {
-    --xy-background-color: var(--background);
-    --xy-background-pattern-color: var(--border);
-    --xy-edge-stroke: var(--muted-foreground);
-    --xy-edge-stroke-width: 1.5;
-    --xy-edge-stroke-selected: var(--foreground);
-    --xy-connectionline-stroke: var(--foreground);
-    --xy-connectionline-stroke-width: 1.5;
-    --xy-handle-background-color: var(--foreground);
-    --xy-handle-border-color: var(--background);
-    --xy-controls-button-background-color: var(--background);
-    --xy-controls-button-background-color-hover: var(--muted);
-    --xy-controls-button-color: var(--foreground);
-    --xy-controls-button-color-hover: var(--foreground);
-    --xy-controls-button-border-color: var(--border);
-    --xy-attribution-background-color: transparent;
+  --xy-background-color: var(--background);
+  --xy-background-pattern-color: var(--border);
+  --xy-edge-stroke: var(--muted-foreground);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-stroke-selected: var(--foreground);
+  --xy-connectionline-stroke: var(--foreground);
+  --xy-connectionline-stroke-width: 1.5;
+  --xy-handle-background-color: var(--foreground);
+  --xy-handle-border-color: var(--background);
+  --xy-controls-button-background-color: var(--background);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: transparent;
 }
 
-/* A soft glow on highlighted code. */
-.neon .cm-line span {
-    text-shadow: 0 0 8px color-mix(in oklab, currentColor 45%, transparent);
+/* What glows in Brainrot Mode. --glow is how strong: 0 is off, 1 soft, 2 strong. */
+.glow {
+  --glow: 1.6;
+}
+.glow .glow-text {
+  text-shadow:
+    0 0 calc(1px * var(--glow))
+      color-mix(in oklab, currentColor 85%, transparent),
+    0 0 calc(6px * var(--glow))
+      color-mix(in oklab, currentColor 70%, transparent),
+    0 0 calc(14px * var(--glow))
+      color-mix(in oklab, currentColor 45%, transparent);
+}
+.glow .cm-content {
+  text-shadow: 0 0 calc(6px * var(--glow))
+    color-mix(in oklab, var(--glow-blue) 40%, transparent);
+}
+.glow .cm-cursor {
+  border-left-color: var(--glow-yellow);
+  box-shadow: 0 0 calc(6px * var(--glow)) var(--glow-yellow);
+}
+.glow h1,
+.glow h2 {
+  text-shadow:
+    0 0 calc(4px * var(--glow))
+      color-mix(in oklab, var(--glow-blue) 70%, transparent),
+    0 0 calc(14px * var(--glow))
+      color-mix(in oklab, var(--glow-blue) 50%, transparent);
+}
+.glow [data-slot="card"],
+.glow .react-flow__node > div {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--glow-blue) 35%, transparent),
+    0 0 calc(14px * var(--glow)) calc(-3px * var(--glow)) var(--glow-blue);
+}
+.glow .react-flow__node:hover > div {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--glow-blue) 60%, transparent),
+    0 0 calc(20px * var(--glow)) calc(-2px * var(--glow)) var(--glow-blue);
+}
+.glow .react-flow__node.selected > div {
+  border-color: var(--glow-red);
+  box-shadow:
+    0 0 0 1px var(--glow-red),
+    0 0 calc(22px * var(--glow)) calc(-2px * var(--glow)) var(--glow-red);
+}
+.glow [data-slot="button"].bg-primary {
+  box-shadow: 0 0 calc(12px * var(--glow)) calc(-3px * var(--glow))
+    var(--glow-blue);
+}
+.glow [data-slot="button"].bg-primary:hover {
+  box-shadow: 0 0 calc(18px * var(--glow)) calc(-2px * var(--glow))
+    var(--glow-blue);
+}
+.glow input:focus-visible,
+.glow textarea:focus-visible,
+.glow select:focus-visible {
+  box-shadow: 0 0 calc(12px * var(--glow)) calc(-3px * var(--glow))
+    var(--glow-yellow);
+}
+/* Its border is around the buttons in it too. */
+.glow .cm-find input:focus-visible {
+  box-shadow: none;
+}
+.glow .react-flow {
+  --xy-edge-stroke: var(--glow-blue);
+  --xy-edge-stroke-selected: var(--glow-yellow);
+  --xy-connectionline-stroke: var(--glow-yellow);
+  --xy-handle-background-color: var(--glow-yellow);
+}
+.glow .react-flow__edge-path,
+.glow .react-flow__connection-path {
+  filter: drop-shadow(0 0 calc(3px * var(--glow)) var(--glow-blue));
+}
+.glow .react-flow__edge.selected .react-flow__edge-path {
+  filter: drop-shadow(0 0 calc(4px * var(--glow)) var(--glow-yellow));
+}
+.glow .react-flow__handle {
+  box-shadow: 0 0 calc(6px * var(--glow)) var(--glow-yellow);
+}
+
+/* Typing in Brainrot Mode (the class glow), see typing-effects.ts. */
+.cm-cursor-trail,
+.cm-flash,
+.cm-boom,
+.cm-deleted,
+.cm-combo,
+.cm-link,
+.cm-pair,
+.fx-banner {
+  display: none;
+}
+/* A new letter: a wide circle of light around it, like the size in the middle. */
+.glow .cm-typed {
+  animation: typed-flash 450ms ease-out;
+}
+@keyframes typed-flash {
+  from {
+    filter: brightness(1.9)
+      drop-shadow(0 0 calc(4px * var(--glow)) currentColor)
+      drop-shadow(0 0 calc(12px * var(--glow)) currentColor);
+  }
+  to {
+    filter: none;
+  }
+}
+/* And a soft flash of light at the cursor, in the letter's color. */
+.glow .cm-flash {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  pointer-events: none;
+  color: var(--glow-yellow);
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, currentColor 85%, transparent) 0%,
+    color-mix(in oklab, currentColor 35%, transparent) 30%,
+    transparent 70%
+  );
+  mix-blend-mode: screen;
+  animation: light-flash 420ms ease-out forwards;
+}
+@keyframes light-flash {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+}
+/* The text of a line finished with ";": it glows more and more, booms, and goes
+   back. */
+.glow .cm-charged {
+  animation: text-charge 1000ms ease-in;
+}
+@keyframes text-charge {
+  0% {
+    filter: none;
+  }
+  25% {
+    filter: brightness(1.4)
+      drop-shadow(0 0 calc(3px * var(--glow)) currentColor);
+  }
+  50% {
+    filter: brightness(1.9)
+      drop-shadow(0 0 calc(5px * var(--glow)) currentColor)
+      drop-shadow(0 0 calc(12px * var(--glow)) currentColor);
+  }
+  58% {
+    filter: brightness(3.2)
+      drop-shadow(0 0 calc(8px * var(--glow)) currentColor)
+      drop-shadow(0 0 calc(26px * var(--glow)) var(--glow-yellow));
+  }
+  70% {
+    filter: brightness(1.6)
+      drop-shadow(0 0 calc(10px * var(--glow)) var(--glow-yellow));
+  }
+  100% {
+    filter: none;
+  }
+}
+/* The boom: a burst of light from the ";" when the charge is full. */
+.glow .cm-boom {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, white 80%, var(--glow-yellow)) 0%,
+    color-mix(in oklab, var(--glow-yellow) 80%, transparent) 10%,
+    color-mix(in oklab, var(--glow-yellow) 35%, transparent) 25%,
+    color-mix(in oklab, var(--glow-blue) 30%, transparent) 42%,
+    transparent 68%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: boom 650ms cubic-bezier(0.1, 0.7, 0.3, 1) 540ms forwards;
+}
+@keyframes boom {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.1);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+.glow .cm-cursor {
+  animation: cursor-pulse 1.2s ease-in-out infinite;
+}
+@keyframes cursor-pulse {
+  50% {
+    box-shadow: 0 0 calc(12px * var(--glow)) calc(1px * var(--glow))
+      var(--glow-yellow);
+  }
+}
+.glow .cm-cursor-trail {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  width: 2px;
+  pointer-events: none;
+  background: var(--glow-yellow);
+  box-shadow: 0 0 calc(8px * var(--glow)) var(--glow-yellow);
+  animation: cursor-trail 300ms ease-out forwards;
+}
+@keyframes cursor-trail {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+}
+/* A big word shortly in the middle: the size of a range such as [7:0], the kind
+   of a block, "sealed" when saved. See src/lib/banner.ts. */
+.glow .fx-banner {
+  --tone: var(--glow-blue);
+  display: flex;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: color-mix(in oklab, var(--tone) 30%, transparent);
+  text-shadow:
+    0 0 calc(10px * var(--glow)) var(--tone),
+    0 0 calc(30px * var(--glow))
+      color-mix(in oklab, var(--tone) 60%, transparent);
+  opacity: 0;
+  animation: banner-show 1300ms ease-out forwards;
+}
+.glow .fx-banner[data-tone="red"] {
+  --tone: var(--glow-red);
+}
+.glow .fx-banner[data-tone="yellow"] {
+  --tone: var(--glow-yellow);
+}
+.glow .fx-banner[data-tone="magenta"] {
+  --tone: oklch(0.7 0.27 330);
+}
+.glow .fx-banner[data-tone="cyan"] {
+  --tone: oklch(0.85 0.15 195);
+}
+.glow .fx-banner small {
+  margin-top: 0.5rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--glow-yellow);
+  text-shadow: 0 0 calc(6px * var(--glow)) var(--glow-yellow);
+}
+.glow .fx-banner [lang="ja"] {
+  font-family: "Noto Serif CJK JP", "IPAexMincho", serif;
+  font-size: 6rem;
+  letter-spacing: 0.1em;
+}
+/* Over the whole page, such as when Brainrot Mode is turned on. */
+.glow .fx-banner-page {
+  position: fixed;
+  z-index: 100;
+  font-size: clamp(2rem, 6vw, 5.5rem);
+  animation-duration: 2200ms;
+}
+.glow .fx-banner-page small {
+  font-size: 1.25rem;
+}
+.glow .fx-shake {
+  animation: banner-shake 90ms linear 5;
+}
+@keyframes banner-show {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+@keyframes banner-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-4px, 2px) rotate(-1deg);
+  }
+  50% {
+    transform: translate(4px, -2px) rotate(1deg);
+  }
+  75% {
+    transform: translate(-2px, -3px);
+  }
+}
+/* A deleted line: it glitches, cyberpunk style, and is gone. */
+.glow .cm-deleted {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  white-space: pre;
+  color: oklch(0.7 0.27 330);
+  text-shadow:
+    -2px 0 oklch(0.85 0.15 195),
+    2px 0 var(--glow-red),
+    0 0 calc(8px * var(--glow)) oklch(0.7 0.27 330);
+  animation: cyber-delete 750ms steps(1, end) forwards;
+}
+@keyframes cyber-delete {
+  0% {
+    opacity: 1;
+  }
+  10% {
+    opacity: 0.25;
+    transform: translateX(-3px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateX(4px);
+    clip-path: inset(0 0 55% 0);
+  }
+  30% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 0.9;
+    transform: translateX(-4px) skewX(-12deg);
+    clip-path: inset(45% 0 0 0);
+  }
+  55% {
+    opacity: 0.1;
+    clip-path: none;
+  }
+  65% {
+    opacity: 0.7;
+    transform: translateX(3px);
+    clip-path: inset(20% 0 30% 0);
+  }
+  80% {
+    opacity: 0.15;
+    transform: translateX(10px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+/* The letters typed without a pause, top right. It grows and lights up more. */
+.glow .cm-combo {
+  --heat: 0;
+  --tone: var(--glow-blue);
+  display: flex;
+  position: absolute;
+  top: 0.5rem;
+  right: 1.25rem;
+  z-index: 6;
+  flex-direction: column;
+  align-items: flex-end;
+  transform-origin: right top;
+  pointer-events: none;
+  font-style: italic;
+  line-height: 1;
+  color: var(--tone);
+  text-shadow:
+    0 0 calc(6px * var(--glow)) var(--tone),
+    0 0 calc((10px + 20px * var(--heat)) * var(--glow)) var(--tone);
+}
+/* The match that Ctrl+F is at, readable on its orange. */
+.glow .cm-searchMatch-selected,
+.glow .cm-searchMatch-selected * {
+  color: white;
+  text-shadow: none;
+}
+/* Below the window of Ctrl+F. */
+.glow .cm-editor:has(.cm-find) .cm-combo {
+  top: 5rem;
+}
+.glow .cm-combo[data-level="1"] {
+  --tone: var(--glow-yellow);
+}
+.glow .cm-combo[data-level="2"] {
+  --tone: var(--glow-red);
+}
+.glow .cm-combo[data-level="3"],
+.glow .cm-combo[data-level="4"] {
+  --tone: oklch(0.7 0.27 330);
+}
+.glow .cm-combo b {
+  font-size: calc(1.25rem + 1.75rem * var(--heat));
+  font-weight: 900;
+}
+.glow .cm-combo small {
+  transform-origin: right center;
+  margin-top: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.glow .cm-combo-break {
+  animation: combo-break 450ms ease-out forwards;
+}
+@keyframes combo-break {
+  to {
+    opacity: 0;
+    filter: blur(4px);
+    letter-spacing: 0.4em;
+    transform: scale(1.5) skewX(-15deg);
+  }
+}
+/* From an end to its begin. */
+.glow .cm-link {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: oklch(0.85 0.15 195);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  filter: drop-shadow(0 0 calc(4px * var(--glow)) oklch(0.85 0.15 195));
+  animation: link-draw 900ms ease-out forwards;
+}
+@keyframes link-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  30% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  70% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+.glow .cm-pair {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  border: 1px solid oklch(0.85 0.15 195);
+  border-radius: 4px;
+  pointer-events: none;
+  box-shadow:
+    0 0 calc(10px * var(--glow)) oklch(0.85 0.15 195),
+    inset 0 0 calc(6px * var(--glow))
+      color-mix(in oklab, oklch(0.85 0.15 195) 50%, transparent);
+  opacity: 0;
+  animation: pair-flash 900ms ease-out 150ms forwards;
+}
+@keyframes pair-flash {
+  0% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* A mistake: the line shakes and flickers red. */
+.glow .cm-error {
+  position: relative;
+  animation: error-glitch 600ms steps(1, end);
+}
+@keyframes error-glitch {
+  0% {
+    left: -3px;
+    filter: sepia(1) saturate(8) hue-rotate(-35deg) brightness(1.1)
+      drop-shadow(-2px 0 oklch(0.85 0.15 195))
+      drop-shadow(2px 0 var(--glow-red));
+  }
+  15% {
+    left: 3px;
+    filter: none;
+  }
+  30% {
+    left: -2px;
+    filter: sepia(1) saturate(8) hue-rotate(-35deg) brightness(1.1)
+      drop-shadow(2px 0 oklch(0.85 0.15 195))
+      drop-shadow(-2px 0 var(--glow-red));
+  }
+  45% {
+    left: 2px;
+    filter: none;
+  }
+  60% {
+    left: -1px;
+    filter: sepia(1) saturate(8) hue-rotate(-35deg) brightness(1.1)
+      drop-shadow(0 0 calc(6px * var(--glow)) var(--glow-red));
+  }
+  80% {
+    left: 1px;
+    filter: sepia(1) saturate(8) hue-rotate(-35deg) brightness(1.1);
+  }
+  100% {
+    left: 0;
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow .cm-error,
+  .glow .cm-typed,
+  .glow .cm-charged,
+  .glow .cm-cursor {
+    animation: none;
+  }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
+  }
 }

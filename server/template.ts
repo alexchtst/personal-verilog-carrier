@@ -27,12 +27,14 @@ export function templateFiles(projectName: string): Record<string, string> {
 #   make sim TB=adder_tb
 
 RTL := $(shell find rtl memory/rtl -name '*.v')
+# The folders with header files (.vh), for \`include
+HEADERS := $(addprefix -I,$(sort $(dir $(shell find rtl tb -name '*.vh' -o -name '*.svh'))))
 
 .PHONY: sim
 sim:
 	$(if $(TB),,$(error Choose a testbench, for example: make sim TB=adder_tb))
 	mkdir -p build
-	iverilog -g2012 -s $(TB) -o build/$(TB).vvp $(RTL) tb/$(TB).v
+	iverilog -g2012 $(HEADERS) -y tb -s $(TB) -o build/$(TB).vvp $(RTL) tb/$(TB).v
 	vvp build/$(TB).vvp
 `,
     "README.md": `# ${projectName}

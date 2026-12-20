@@ -19,6 +19,7 @@ export type ModuleInfo = {
   name: string
   file: string
   builtIn?: boolean // from server/library instead of the project
+  testbench?: boolean // from tb, so only for simulation
   ports: Port[]
   parameters: Parameter[] // with the module's own values
   // From Icarus Verilog. With an error the ports can still be known, for example
@@ -75,6 +76,7 @@ export type Design = {
   probes: Probe[]
   cycles: number // how long a simulation run takes
   primaryClock?: string // the id of the clock generator that counts them
+  testbench?: boolean // becomes tb/<name>.v
 }
 
 // A simulation run, in flow/<design>_<date>_<time>.
@@ -299,18 +301,17 @@ export function rangeOf(width: number) {
   return width === 1 ? "" : `[${width - 1}:0]`
 }
 
-// Lines up the second column: [["a", "x"], ["long", "y"]].
-function align(rows: [string, string][], gap = " ") {
-  const width = Math.max(...rows.map(([first]) => first.length))
-  return rows.map(([first, second]) => first.padEnd(width) + gap + second)
-}
+// "[7:0] data", or just "valid" for one bit.
+export const withRange = (width: number, name: string) =>
+  width === 1 ? name : `${rangeOf(width)} ${name}`
 
 // Only for a design without errors. `intro` are the comments at the start.
 export function generateVerilog(
   name: string,
   { nodes, edges }: Pick<Design, "nodes" | "edges">,
   intro = `${GENERATED_MARK} from flow/${name}.json.
-// Change the design there: this file is overwritten when it is generated again.`
+// Change the design there: this file is overwritten when it is generated again.`,
+  end: string[] = [] // sections after the modules
 ) {
   const modules = nodes.filter((node) => node.type === "module")
   const order = ["input", "inout", "output"]
@@ -322,25 +323,30 @@ export function generateVerilog(
     )
   const taken = new Set(nodes.map((node) => node.data.name))
 
-  // The signal on every source pin that is used.
+  // The signal on every source pin that is used. It has the name of the pin, and
+  // with the block in front when there are more of those. Every signal is declared
+  // above the first block that it's connected to.
   const signals = new Map<string, string>()
-  const wires: [string, string][] = []
+  const wires = modules.map((): string[] => [])
   for (const port of ports) {
     signals.set(`${port.id} ${PORT_HANDLE}`, port.data.name)
   }
-  for (const { id, data } of modules) {
+  modules.forEach(({ id, data }, index) => {
     for (const port of data.ports) {
-      const isUsed = edges.some(
-        (edge) => edge.source === id && edge.sourceHandle === port.name
-      )
-      if (!isUsed) continue
-      let wire = `${data.name}_${port.name}`
+      const targets = edges
+        .filter((edge) => edge.source === id && edge.sourceHandle === port.name)
+        .map(({ target }) => modules.findIndex((node) => node.id === target))
+      if (!targets.length) continue
+      let wire = port.name
+      if (taken.has(wire)) wire = `${data.name.replace(/^u(ut)?_/, "")}_${wire}`
       while (taken.has(wire)) wire += "_w"
       taken.add(wire)
       signals.set(`${id} ${port.name}`, wire)
-      wires.push([`wire ${rangeOf(port.width)}`.trim(), `${wire};`])
+      // -1 is a port of the design, those come after the blocks.
+      const first = Math.min(index, ...targets.filter((item) => item !== -1))
+      wires[first].push(`    wire ${withRange(port.width, wire)};`)
     }
-  }
+  })
   function signalInto(nodeId: string, handle: string) {
     const edge = edges.find(
       ({ target, targetHandle }) => target === nodeId && targetHandle === handle
@@ -348,48 +354,36 @@ export function generateVerilog(
     return edge && signals.get(`${edge.source} ${edge.sourceHandle}`)
   }
 
-  const portLines = align(
-    ports.map(({ data }) => [
-      `${data.direction.padEnd(6)} ${rangeOf(data.width)}`.trim(),
-      data.name,
-    ])
+  const portLines = ports.map(
+    ({ data }) => `${data.direction} ${withRange(data.width, data.name)}`
   )
   const sections: string[] = []
-  if (wires.length) {
-    sections.push(
-      align(wires)
-        .map((line) => `    ${line}`)
-        .join("\n")
-    )
-  }
-  for (const { id, data } of modules) {
+  modules.forEach(({ id, data }, index) => {
+    if (wires[index].length) sections.push(wires[index].join("\n"))
     const params = Object.entries(data.params).map(
       ([param, value]) => `        .${param}(${value})`
     )
-    const pins = align(
-      data.ports.map((port) => {
-        const signal =
-          port.direction === "output"
-            ? signals.get(`${id} ${port.name}`)
-            : signalInto(id, port.name)
-        return [`.${port.name}`, `(${signal ?? ""})`]
-      })
-    )
+    const pins = data.ports.map((port) => {
+      const signal =
+        port.direction === "output"
+          ? signals.get(`${id} ${port.name}`)
+          : signalInto(id, port.name)
+      return `        .${port.name}(${signal ?? ""})`
+    })
     const start = params.length
       ? `    ${data.module} #(\n${params.join(",\n")}\n    ) ${data.name} (`
       : `    ${data.module} ${data.name} (`
     sections.push(
-      pins.length
-        ? `${start}\n${pins.map((pin) => `        ${pin}`).join(",\n")}\n    );`
-        : `${start});`
+      pins.length ? `${start}\n${pins.join(",\n")}\n    );` : `${start});`
     )
-  }
+  })
   const assigns = ports.flatMap(({ id, data }) => {
     const signal =
       data.direction === "output" ? signalInto(id, PORT_HANDLE) : undefined
     return signal ? [`    assign ${data.name} = ${signal};`] : []
   })
   if (assigns.length) sections.push(assigns.join("\n"))
+  sections.push(...end)
 
   const header = portLines.length
     ? `module ${name} (\n${portLines.map((line) => `    ${line}`).join(",\n")}\n);`
@@ -403,4 +397,24 @@ ${sections.join("\n\n")}
 
 endmodule
 `
+}
+
+// The design as a testbench that runs by itself, without errors and with a clock.
+export function testbenchVerilog(name: string, design: Design) {
+  const clock = clockGenerators(design)[0].data.name
+  return generateVerilog(
+    name,
+    design,
+    `// The canvas of flow/${name}.json. Change it there and generate it again, or go on
+// by hand from here.`,
+    [
+      `    initial begin
+        $dumpfile("build/${name}.vcd");
+        $dumpvars(0, ${name});
+    end`,
+      `    // At the next posedge, so that cycle ${design.cycles} is complete.
+    always @(posedge ${clock}.clk)
+        if (${clock}.cycle >= ${design.cycles}) $finish;`,
+    ]
+  )
 }

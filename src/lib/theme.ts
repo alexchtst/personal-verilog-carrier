@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from "react"
 
-export const themes = ["light", "dark", "neon"] as const
+import { showBanner } from "@/lib/banner"
+
+export const themes = ["light", "dark", "glow"] as const
 export type Theme = (typeof themes)[number]
 
 const STORAGE_KEY = "theme"
 
 function load(): Theme {
   const saved = localStorage.getItem(STORAGE_KEY)
+  // Glow used to be called neon.
+  if (saved === "neon") return "glow"
   return themes.find((theme) => theme === saved) ?? "light"
 }
 
@@ -14,14 +18,22 @@ function load(): Theme {
 const barColors: Record<Theme, string> = {
   light: "#ffffff",
   dark: "#0a0a0a",
-  neon: "#090618",
+  glow: "#06041a",
 }
 
-// Neon builds on dark, so it also gets the "dark:" styles. Colors: index.css.
+// Glow builds on dark, so it also gets the "dark:" styles. Colors: index.css.
 function apply() {
   const { classList } = document.documentElement
   classList.toggle("dark", theme !== "light")
-  classList.toggle("neon", theme === "neon")
+  classList.toggle("glow", theme === "glow")
+  // What was still showing goes along, see index.css.
+  if (theme !== "glow") {
+    document
+      .querySelectorAll(
+        ".fx-banner, .cm-flash, .cm-boom, .cm-deleted, .cm-cursor-trail, .cm-combo, .cm-link, .cm-pair"
+      )
+      .forEach((element) => element.remove())
+  }
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", barColors[theme])
@@ -43,8 +55,16 @@ window.addEventListener("storage", (event) => {
 })
 
 export function setTheme(next: Theme) {
+  const before = theme
   localStorage.setItem(STORAGE_KEY, next)
   change(next)
+  // From another mode into Brainrot Mode.
+  if (next === "glow" && before !== "glow") {
+    showBanner("page", "IZIN SERIUS BANGET INIMAH", "BRAINROT MODE", {
+      tone: "red",
+      shake: true,
+    })
+  }
 }
 
 export function useTheme() {
