@@ -244,6 +244,15 @@ function OpenProject({ onClose }: { onClose: () => void }) {
   )
 }
 
+// `wanted`, or with a number when the folder already has one with that name.
+function freeFolder(parent: Listing | undefined, wanted: string) {
+  const isUsed = (name: string) =>
+    !!parent?.entries.some((entry) => entry.name === name)
+  let name = wanted
+  for (let number = 2; isUsed(name); number += 1) name = `${wanted}${number}`
+  return name
+}
+
 const kindTexts: Record<ImportFile["kind"], string> = {
   design: "Design",
   testbench: "Testbenches",
@@ -270,7 +279,9 @@ function ImportCopy({
   )
   const [skipped, setSkipped] = React.useState<string[]>([])
   const [parent, setParent] = React.useState<Listing>()
-  const [folder, setFolder] = React.useState(name)
+  const [typedFolder, setTypedFolder] = React.useState<string>()
+  // Next to the folder that is copied by default, so the name can't be its own.
+  const folder = typedFolder ?? freeFolder(parent, `${name || "project"}_pvc`)
   const [error, setError] = React.useState("")
   const [pending, setPending] = React.useState(false)
 
@@ -397,7 +408,7 @@ function ImportCopy({
             autoComplete="off"
             spellCheck={false}
             aria-invalid={!!folderError}
-            onChange={(event) => setFolder(event.target.value)}
+            onChange={(event) => setTypedFolder(event.target.value)}
           />
           <span
             className={

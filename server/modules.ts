@@ -11,7 +11,7 @@ async function instancesIn(root: string, sources: Source[]) {
   const names = new Set(sources.flatMap(({ modules }) => modules))
   const uses = new Map<string, Set<string>>()
   for (const source of sources) {
-    const code = (await fs.readFile(path.join(root, source.path), "utf8"))
+    const code = (await fs.readFile(path.resolve(root, source.path), "utf8"))
       .replace(/"(?:\\.|[^"\\\n])*"|\/\/.*|\/\*[\s\S]*?\*\//g, " ")
       .replace(/`(?:define|include)\b.*/g, " ")
     // "spi_burst #(.W(8)) uut (", or without parameters.
@@ -61,10 +61,16 @@ export async function listCode(root: string) {
   const { sources } = await findSources(root)
   const own = sources.filter(({ builtIn }) => !builtIn)
   const design = own.filter(({ testbench }) => !testbench)
+  const uses = await instancesIn(root, sources)
   return {
     modules: own
       .flatMap(({ path: file, modules }) =>
-        modules.map((name) => ({ name, file }))
+        modules.map((name) => ({
+          name,
+          file,
+          // The other modules it has inside, of this project or of the library.
+          submodules: [...(uses.get(name) ?? [])].sort(),
+        }))
       )
       .sort((a, b) => a.name.localeCompare(b.name)),
     tops: (await topsOf(root, design)).map(({ name }) => name),

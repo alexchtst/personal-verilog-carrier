@@ -13,16 +13,19 @@ const scales = ["1", "2", "3", "4"] as const
 type Scale = (typeof scales)[number]
 
 // Half and half like the Memory Generator: the settings and the ways to save
-// on the left, the preview on the right.
+// on the left, the preview on the right. A workspace, where the picture is
+// arranged, is above both.
 export function CaptureFrame({
   name,
   draw,
   message,
+  workspace,
   children,
 }: {
   name: string // of the file
   draw?: (background?: string) => Picture
   message: string // when there is nothing to draw
+  workspace?: React.ReactNode
   children: React.ReactNode
 }) {
   const { context, title, detail } = React.useContext(CaptureHeading)
@@ -37,6 +40,7 @@ export function CaptureFrame({
 
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
+      {workspace && <div className="min-w-0 xl:col-span-2">{workspace}</div>}
       <section
         aria-label="Settings"
         className="grid min-w-0 gap-6 rounded-xl border p-6"

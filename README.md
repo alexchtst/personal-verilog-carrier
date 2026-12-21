@@ -31,9 +31,12 @@ directly on disk.
 - **Export CSV**: the values of a simulation, on the Wave and Table pages. A row per
   cycle or per change, for the signals and cycles that you choose.
 - **Snapshot**: pictures of every project as PNG or SVG, for a document:
-  block diagrams, waveforms, state machines and the hierarchy of the modules. The last
-  two are drawn from the code. Its sidebar has the kind of picture on the left, and the
-  project and its modules next to it.
+  block diagrams, flow designs, waveforms, state machines and the hierarchy of the
+  modules. The last three are drawn from the code. A flow design shows a module with
+  submodules as blocks and the signals between them. It is read only: the blocks and
+  the lines can be moved for the picture, the code stays as it is.
+  Its sidebar has the kind of picture on the left, and the project and its modules
+  next to it.
 - **Export to Vivado**: writes `scripts/vivado_project.tcl`, which makes a Vivado
   project in `vivado/pvc` with the sources, testbenches, memory files and constraints.
   The files stay where they are, and running it again adds the new ones.

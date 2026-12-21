@@ -2,6 +2,7 @@ import { useParams } from "@tanstack/react-router"
 import {
   ActivityIcon,
   BlocksIcon,
+  ComponentIcon,
   NetworkIcon,
   WorkflowIcon,
   type LucideIcon,
@@ -19,6 +20,13 @@ export const kinds: Record<
     icon: BlocksIcon,
     items: "designs",
     empty: "No designs yet. Make one in the Flow Generator of this project.",
+  },
+  flow: {
+    text: "Flow Design",
+    icon: ComponentIcon,
+    items: "modules",
+    empty:
+      "No modules with submodules in rtl. A module that has instances of other modules can be shown as a flow design.",
   },
   wave: {
     text: "Waveform",

@@ -8,7 +8,13 @@ import { traceModule } from "@/lib/waves/code-trace"
 import { machinesOf, type Machine } from "@/lib/waves/state-machine"
 import { vcdOf, type Vcd } from "@/lib/waves/vcd"
 
-export const kindIds = ["diagram", "wave", "machine", "hierarchy"] as const
+export const kindIds = [
+  "diagram",
+  "flow",
+  "wave",
+  "machine",
+  "hierarchy",
+] as const
 export type Kind = (typeof kindIds)[number]
 
 export const isKind = (text?: string): text is Kind =>
@@ -32,6 +38,7 @@ export type CaptureItem =
   | (Base & { kind: "wave"; source: Source })
   | (Base & { kind: "machine"; machine: FoundMachine })
   | (Base & { kind: "hierarchy" })
+  | (Base & { kind: "flow" })
 
 async function designsOf(root: string): Promise<CaptureItem[]> {
   const { names } = await filesApi.flowDesigns(root)
@@ -129,8 +136,27 @@ async function modulesOf(root: string): Promise<CaptureItem[]> {
   }))
 }
 
+// Only the modules that have other modules inside them, the tops first.
+async function blocksOf(root: string): Promise<CaptureItem[]> {
+  const { modules, tops } = await filesApi.codeModules(root)
+  const isTop = (name: string) => tops.includes(name)
+  return modules
+    .filter(
+      ({ file, submodules }) => submodules.length && !file.startsWith("tb/")
+    )
+    .sort((a, b) => Number(isTop(b.name)) - Number(isTop(a.name)))
+    .map(({ name, file, submodules }) => ({
+      kind: "flow",
+      id: name,
+      name,
+      detail: `${submodules.length} ${submodules.length === 1 ? "kind" : "kinds"} of submodule: ${submodules.slice(0, 4).join(", ")}${submodules.length > 4 ? ", …" : ""}. ${file}`,
+      module: name,
+    }))
+}
+
 const finders = {
   diagram: designsOf,
+  flow: blocksOf,
   wave: simulationsOf,
   machine: machinesIn,
   hierarchy: modulesOf,

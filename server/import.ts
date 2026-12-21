@@ -60,14 +60,37 @@ function isTestbench(code: string, modules: string[]) {
   if (modules.some((name) => /^tb_|_tb$|^tb$|testbench/i.test(name))) {
     return true
   }
-  return (
-    modules.length > 0 &&
-    modules.every((name) =>
-      new RegExp(
-        `\\bmodule\\s+${name}\\s*(?:#\\s*\\([\\s\\S]*?\\)\\s*)?(?:\\(\\s*\\)\\s*)?;`
-      ).test(code)
-    )
-  )
+  return modules.length > 0 && modules.every((name) => !hasPorts(code, name))
+}
+
+// Where the brackets that start at `start` end, after the closing one.
+function afterBrackets(code: string, start: number) {
+  let depth = 0
+  for (let index = start; index < code.length; index += 1) {
+    if (code[index] === "(") depth += 1
+    else if (code[index] === ")" && --depth === 0) return index + 1
+  }
+  return code.length
+}
+
+// Whether the header of `name` lists ports, past its parameters `#( … )`.
+function hasPorts(code: string, name: string) {
+  const match = new RegExp(
+    `\\bmodule\\s+(?:(?:automatic|static)\\s+)?${name}\\b`
+  ).exec(code)
+  if (!match) return false
+  const skipSpace = (index: number) => {
+    while (/\s/.test(code[index] ?? "")) index += 1
+    return index
+  }
+  let index = skipSpace(match.index + match[0].length)
+  if (code[index] === "#") {
+    index = skipSpace(index + 1)
+    if (code[index] === "(") index = skipSpace(afterBrackets(code, index))
+  }
+  if (code[index] !== "(") return false
+  const end = afterBrackets(code, index)
+  return code.slice(index + 1, end - 1).trim().length > 0
 }
 
 // Every file of the folder that can be used, with the folders of Vivado's own
@@ -129,7 +152,9 @@ const cleanPart = (part: string) => part.replace(/[^\w.+-]/g, "_")
 export async function scanImport(source: string) {
   const folder = await realFolder(source)
   const { found, projects, isCut } = await walk(folder)
+  // Vivado's filesets say what a file is: no guess is needed for those.
   const tests = new Set<string>()
+  const designs = new Set<string>()
   for (const project of projects) {
     for (const { file, isTest } of await vivadoFiles(project)) {
       const stat = await fs.stat(file).catch(() => null)
@@ -137,16 +162,25 @@ export async function scanImport(source: string) {
       const real = await fs.realpath(file)
       if (!found.includes(real)) found.push(real)
       if (isTest) tests.add(real)
+      else designs.add(real)
     }
   }
 
+  // A Vivado project in a folder of the chosen one starts the paths of its files.
+  const projectFolders = projects
+    .map((project) => path.dirname(project))
+    .sort((a, b) => b.length - a.length)
   const files: ImportFile[] = []
   for (const from of found) {
     const relative = path.relative(folder, from)
     const isOutside = relative.startsWith("..") || path.isAbsolute(relative)
-    const parts = isOutside ? [path.basename(from)] : relative.split(path.sep)
+    const home = projectFolders.find((item) => from.startsWith(`${item}/`))
+    const parts = isOutside
+      ? [path.basename(from)]
+      : path.relative(home ?? folder, from).split(path.sep)
     const folders = parts.slice(0, -1)
-    const isTest = tests.has(from) || folders.some(isTestFolder)
+    const isDesign = designs.has(from) && !tests.has(from)
+    const isTest = tests.has(from) || (!isDesign && folders.some(isTestFolder))
     let kind = kindOf(from)!
     let modules: string[] = []
     if (kind === "design") {
@@ -156,7 +190,9 @@ export async function scanImport(source: string) {
           ? ""
           : withoutComments(await fs.readFile(from, "utf8"))
       modules = modulesIn(code)
-      if (isTest || isTestbench(code, modules)) kind = "testbench"
+      if (isTest || (!isDesign && isTestbench(code, modules))) {
+        kind = "testbench"
+      }
     }
     const base = {
       design: "rtl",

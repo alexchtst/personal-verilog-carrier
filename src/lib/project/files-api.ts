@@ -148,10 +148,10 @@ export const filesApi = {
     call<{ modules: ModuleInfo[]; skipped: string[] }>("flowModules", { root }),
   // Without their ports. The tops aren't inside another module, the largest first.
   codeModules: (root: string) =>
-    call<{ modules: { name: string; file: string }[]; tops: string[] }>(
-      "codeModules",
-      { root }
-    ),
+    call<{
+      modules: { name: string; file: string; submodules: string[] }[]
+      tops: string[]
+    }>("codeModules", { root }),
   flowModule: (root: string, module: string, params: Record<string, string>) =>
     call<ModuleInfo>("flowModule", { root, module, params }),
   flowInternals: (

@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { CaptureBlock } from "@/components/capture/capture-block"
 import { CaptureDiagram } from "@/components/capture/capture-diagram"
 import { CaptureHierarchy } from "@/components/capture/capture-hierarchy"
 import { CaptureMachine } from "@/components/capture/capture-machine"
@@ -67,6 +68,8 @@ function Capture({ root, item }: { root: string; item: CaptureItem }) {
       return <CaptureMachine machine={item.machine} />
     case "hierarchy":
       return <CaptureHierarchy root={root} module={item.id} />
+    case "flow":
+      return <CaptureBlock root={root} module={item.id} />
   }
 }
 

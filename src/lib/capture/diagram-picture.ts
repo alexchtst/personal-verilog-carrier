@@ -41,7 +41,8 @@ const sidesOf = ({ data }: ModuleNode) => ({
   right: data.ports.filter(({ direction }) => direction === "output"),
 })
 
-function sizeOf(node: FlowNode) {
+// The size of a block on the canvas.
+export function sizeOf(node: FlowNode) {
   if (node.type === "port") {
     return { width: Math.ceil(mono(pinText(node.data)) + 34), height: 32 }
   }
