@@ -53,7 +53,8 @@ function boxOf(node: FlowNode): Box | undefined {
   }
 }
 
-function pinPosition(
+// Where the line of a pin starts or ends, next to a measured block.
+export function pinPosition(
   node: FlowNode | undefined,
   handle: string | null | undefined,
   side: "left" | "right"

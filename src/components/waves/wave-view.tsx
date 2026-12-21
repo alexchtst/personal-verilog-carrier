@@ -12,14 +12,9 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ROW, WaveNames, type WaveRow } from "@/components/waves/wave-names"
+import { ROW, WaveNames } from "@/components/waves/wave-names"
 import { useTheme } from "@/lib/theme"
-import {
-  arrange,
-  changeView,
-  moveWaves,
-  useTableView,
-} from "@/lib/waves/table-view"
+import { changeView, moveWaves, useTableView } from "@/lib/waves/table-view"
 import {
   indexAt,
   splitLabel,
@@ -30,6 +25,7 @@ import {
   type Vcd,
   type Wave,
 } from "@/lib/waves/vcd"
+import { rowsOf, type WaveRow } from "@/lib/waves/wave-rows"
 
 const RULER = 32
 const TEXT_FONT = "11px ui-monospace, monospace"
@@ -37,49 +33,6 @@ const TEXT_FONT = "11px ui-monospace, monospace"
 export type View = { from: number; to: number }
 export type Markers = { a?: number; b?: number } // times
 const markerColors = { a: "#f59e0b", b: "#a855f7" }
-
-// Every wave in its place: the clock, the pinned ones, the groups, the rest.
-function rowsOf(
-  vcd: Vcd,
-  all: Wave[],
-  { pinned, groups, order }: ReturnType<typeof useTableView>,
-  query: string
-): WaveRow[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const isFound = ({ label }: Wave) =>
-    words.every((word) => label.toLowerCase().includes(word))
-  const shown = new Map(vcd.waves.slice(2).map((wave) => [wave.label, wave]))
-  // A pinned one can be from another part of the design.
-  const everywhere = new Map(all.map((wave) => [wave.label, wave]))
-  const placed = new Set([...pinned, ...groups.flatMap(({ labels }) => labels)])
-  const find = (labels: string[], from: Map<string, Wave>) =>
-    labels.flatMap((label) => from.get(label) ?? []).filter(isFound)
-  return [
-    ...vcd.waves
-      .slice(0, 2)
-      .map((wave) => ({ wave, section: "clock" as const })),
-    ...find(pinned, everywhere).map((wave) => ({
-      wave,
-      section: "pinned" as const,
-    })),
-    ...groups.flatMap(({ name, labels, closed = false }, group): WaveRow[] => {
-      const waves = find(labels, everywhere)
-      if (!waves.length && (words.length || labels.length)) return []
-      return [
-        { group, name, count: waves.length, closed },
-        ...(closed && !words.length
-          ? []
-          : waves.map((wave) => ({ wave, section: group }))),
-      ]
-    }),
-    ...arrange(
-      [...shown.values()].filter(({ label }) => !placed.has(label)),
-      order
-    )
-      .filter(isFound)
-      .map((wave) => ({ wave, section: "rest" as const })),
-  ]
-}
 
 // The waves of a simulation. The first two are clk and cycle of the primary
 // clock.

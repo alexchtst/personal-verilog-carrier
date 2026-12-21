@@ -16,6 +16,7 @@ import {
   GalleryVerticalEndIcon,
   TerminalSquareIcon,
   FlagIcon,
+  CameraIcon,
   StickyNoteIcon,
   CircleCheckIcon,
 } from "lucide-react"
@@ -51,6 +52,11 @@ const data = {
       name: "Important Notes",
       url: "/important-notes",
       icon: <StickyNoteIcon />,
+    },
+    {
+      name: "Snapshot",
+      url: "/snapshot",
+      icon: <CameraIcon />,
     },
   ],
 }

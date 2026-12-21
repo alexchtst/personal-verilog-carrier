@@ -19,7 +19,16 @@ export type Listing = {
   parent: string | null
   empty: boolean
   project: boolean // has a .chkpt folder
+  rtl: boolean // has an rtl folder
   entries: DiskEntry[]
+}
+
+export type ImportFile = {
+  from: string // full path
+  shown: string // relative to the folder, or the full path when outside it
+  to: string // in the new project
+  kind: "design" | "testbench" | "header" | "memory" | "constraint"
+  modules: string[]
 }
 
 export type Checkpoint = {
@@ -80,6 +89,28 @@ export const filesApi = {
   list: (path?: string) => call<Listing>("list", { path }),
   init: (root: string, name: string) =>
     call<{ root: string; files: FileNode[] }>("init", { root, name }),
+  importScan: (source: string) =>
+    call<{
+      folder: string
+      files: ImportFile[]
+      tops: string[]
+      isVivado: boolean
+      isCut: boolean
+    }>("importScan", { source }),
+  importProject: (
+    source: string,
+    parent: string,
+    folder: string,
+    files: string[],
+    name: string
+  ) =>
+    call<{ root: string; files: FileNode[] }>("importProject", {
+      source,
+      parent,
+      folder,
+      files,
+      name,
+    }),
   open: (root: string) =>
     call<{ root: string; files: FileNode[] }>("open", { root }),
   add: (root: string, sources: string[], folder: string) =>
@@ -115,6 +146,12 @@ export const filesApi = {
     }),
   flowModules: (root: string) =>
     call<{ modules: ModuleInfo[]; skipped: string[] }>("flowModules", { root }),
+  // Without their ports. The tops aren't inside another module, the largest first.
+  codeModules: (root: string) =>
+    call<{ modules: { name: string; file: string }[]; tops: string[] }>(
+      "codeModules",
+      { root }
+    ),
   flowModule: (root: string, module: string, params: Record<string, string>) =>
     call<ModuleInfo>("flowModule", { root, module, params }),
   flowInternals: (
@@ -160,6 +197,9 @@ export const filesApi = {
       root,
       module,
     }),
+  // The modules that were simulated.
+  behaviorResults: (root: string) =>
+    call<{ modules: string[] }>("behaviorResults", { root }),
   behaviorSave: (root: string, module: string, setup: Bench) =>
     call("behaviorSave", { root, module, setup }),
   behaviorRun: (root: string, module: string, setup: Bench) =>

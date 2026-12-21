@@ -343,6 +343,7 @@ function Results({
                 {...props}
               />
             )}
+            name={info.module}
             viewKey={viewKey}
             view={view === "table" ? "table" : "wave"}
             startCycle={cycle}

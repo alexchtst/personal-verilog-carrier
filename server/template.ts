@@ -1,3 +1,6 @@
+import { promises as fs } from "node:fs"
+import path from "node:path"
+
 import { moduleName } from "../src/lib/project/verilog.ts"
 
 const timescale = "`timescale 1ns / 1ps\n\n"
@@ -47,4 +50,19 @@ sim:
 Run a testbench from \`tb/\` with \`make sim TB=adder_tb\` (needs Icarus Verilog).
 `,
   }
+}
+
+// The template in an empty folder: its folders, and the files that aren't there.
+export async function fillTemplate(root: string, projectName: string) {
+  const files = templateFiles(projectName)
+  for (const folder of templateFolders) {
+    await fs.mkdir(path.join(root, folder), { recursive: true })
+  }
+  for (const [file, content] of Object.entries(files)) {
+    await fs.writeFile(path.join(root, file), content, { flag: "wx" })
+  }
+  return [
+    ...templateFolders.map((folder) => ({ path: folder, folder: true })),
+    ...Object.keys(files).map((file) => ({ path: file })),
+  ]
 }

@@ -40,10 +40,11 @@ function notify() {
 
 // Keep other open tabs in sync.
 window.addEventListener("storage", (event) => {
-  if (event.key === STORAGE_KEY || event.key === null) {
-    entries = load()
-    notify()
+  if (event.key === STORAGE_KEY || event.key === null) entries = load()
+  if (event.key === RECENT_KEY || event.key === null) {
+    recentFolders = loadRecent()
   }
+  notify()
 })
 
 function subscribe(listener: () => void) {
@@ -115,7 +116,35 @@ export function setProjectRoot(
   files: FileNode[]
 ) {
   update(id, { rootFolder, files, headers: [] })
+  rememberFolder(rootFolder)
 }
+
+// Root folders used before, the last one first, to open them again quickly.
+const RECENT_KEY = "recentFolders"
+const MAX_RECENT = 8
+
+function loadRecent(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]")
+    return Array.isArray(list) ? list.map(String) : []
+  } catch {
+    return []
+  }
+}
+
+let recentFolders = loadRecent()
+
+function rememberFolder(folder: string) {
+  recentFolders = [
+    folder,
+    ...recentFolders.filter((item) => item !== folder),
+  ].slice(0, MAX_RECENT)
+  localStorage.setItem(RECENT_KEY, JSON.stringify(recentFolders))
+  notify()
+}
+
+export const useRecentFolders = () =>
+  useSyncExternalStore(subscribe, () => recentFolders)
 
 export function addProjectFiles(id: string, nodes: FileNode[]) {
   const files = entries.find((project) => project.id === id)?.files

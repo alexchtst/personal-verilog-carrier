@@ -136,7 +136,7 @@ export type Source = {
   line: number
   text: string
   clocked?: string
-  conditions: (Omit<Condition, "names"> & { signals: string[] })[]
+  conditions: (Pick<Condition, "line" | "text"> & { signals: string[] })[]
   signals: string[] // labels, each one can be followed further
 }
 

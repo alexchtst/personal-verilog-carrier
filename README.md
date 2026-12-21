@@ -11,6 +11,10 @@ directly on disk.
   checkpoints of what changed. Existing files are copied in, never moved. The
   editor suggests signals and the constants of header files (`.vh`), which can be
   included in every module at once.
+- **Open Existing Project**: a folder made in the app or with an `rtl` folder opens
+  as it is. Any other one, such as a Vivado project, is copied into a new project:
+  its sources, testbenches, headers, memory files and `.xdc`, also the ones that the
+  `.xpr` uses from other folders. The original folder stays as it is.
 - **Memory Generator**: `.mem` files from patterns and formulas, with a report.
 - **Flow Generator**: connect modules on a canvas, run the design and look at the
   result as waves or as a table per clock cycle.
@@ -24,6 +28,12 @@ directly on disk.
   internal signals. Double-click a signal to see where its value comes from in the code.
 - **Waves**: search, pin, group and reorder signals, jump to the next change, and
   measure cycles between two markers.
+- **Export CSV**: the values of a simulation, on the Wave and Table pages. A row per
+  cycle or per change, for the signals and cycles that you choose.
+- **Snapshot**: pictures of every project as PNG or SVG, for a document:
+  block diagrams, waveforms, state machines and the hierarchy of the modules. The last
+  two are drawn from the code. Its sidebar has the kind of picture on the left, and the
+  project and its modules next to it.
 - **Export to Vivado**: writes `scripts/vivado_project.tcl`, which makes a Vivado
   project in `vivado/pvc` with the sources, testbenches, memory files and constraints.
   The files stay where they are, and running it again adds the new ones.
@@ -142,7 +152,7 @@ can't: stop the service first.
 ```
 
 `components/` and `lib/` use the same names for a feature: `project`, `memory`,
-`flow`, `testbench`, `behavior`, `waves`, `notes` and `overview` (all projects).
+`flow`, `testbench`, `behavior`, `waves`, `capture`, `notes` and `overview` (all projects).
 
 ## Where your data is
 

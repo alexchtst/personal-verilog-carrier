@@ -12,7 +12,7 @@ import { entryPath } from "@/lib/project/entries"
 import { errorMessage, filesApi, type RunResult } from "@/lib/project/files-api"
 import { runLabel, runTime, statusText } from "@/lib/flow/flow-runs"
 import { setResultView, useFlow } from "@/lib/flow/flow-store"
-import { readVcd, type Vcd } from "@/lib/waves/vcd"
+import { vcdOf, type Vcd } from "@/lib/waves/vcd"
 
 // The result of a simulation: the waves of the inspected signals, and the log.
 export function FlowRun({
@@ -40,13 +40,7 @@ export function FlowRun({
     filesApi.flowLoadRun(root, run).then(
       (found) => {
         if (!isCurrent) return
-        const { clock, signals, status } = found.info
-        const vcd = found.wave
-          ? readVcd(found.wave, clock, signals, status === "done")
-          : undefined
-        // Without a cycle it was ended before anything was recorded.
-        const hasWave = !!vcd?.waves[1].times.length
-        setResult({ ...found, vcd: hasWave ? vcd : undefined })
+        setResult({ ...found, vcd: vcdOf(found.wave, found.info) })
       },
       (reason) => isCurrent && setError(errorMessage(reason))
     )
@@ -109,6 +103,7 @@ export function FlowRun({
       {result?.vcd ? (
         <RunData
           vcd={result.vcd}
+          name={[designName, summary?.name].filter(Boolean).join("_")}
           viewKey={`${root} flow ${designName}`}
           view={resultView}
         />

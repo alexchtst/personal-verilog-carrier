@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router"
 
 import { AppSidebar } from "@/components/app/app-sidebar"
 import { BehaviorSidebar } from "@/components/behavior/behavior-sidebar"
+import { SnapshotSidebar } from "@/components/capture/documentation-sidebar"
 import { EntryMenu } from "@/components/app/entry-header"
 import { FlowSidebar } from "@/components/flow/flow-sidebar"
 import { MemorySidebar } from "@/components/memory/memory-sidebar"
@@ -23,16 +24,19 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { useCurrentEntry } from "@/hooks/use-current-entry"
+import { useSnapshot } from "@/lib/capture/capture-kinds"
 
 export function AppLayout() {
   const { pathname } = useLocation()
   const current = useCurrentEntry()
+  const snapshot = useSnapshot()
 
   const isNotes = /^\/project\/[^/]+\/notes(\/|$)/.test(pathname)
   const generator = /^\/project\/[^/]+\/(memory|flow)-generator(\/|$)/.exec(
     pathname
   )?.[1]
   const isBehavior = /^\/project\/[^/]+\/behavior(\/|$)/.test(pathname)
+  const isSnapshot = /^\/snapshot(\/|$)/.test(pathname)
   // A project's dashboard gets the file tree sidebar, its generators and tools
   // have their own.
   const project = current?.entry
@@ -47,17 +51,25 @@ export function AppLayout() {
     if (generator === "flow") crumbs.push({ label: "Flow Generator" })
   } else if (pathname === "/important-notes") {
     crumbs.push({ label: "Important Notes" })
+  } else if (isSnapshot) {
+    crumbs.push({ label: "Snapshot" })
+    if (snapshot.project) {
+      crumbs.push({ label: snapshot.project.name })
+    }
   }
+  const isWide = (project && generator === "memory") || isSnapshot
 
   return (
     <SidebarProvider
       style={
-        project && generator === "memory"
+        isWide
           ? ({ "--sidebar-width": "350px" } as React.CSSProperties)
           : undefined
       }
     >
-      {project && generator === "memory" ? (
+      {isSnapshot ? (
+        <SnapshotSidebar />
+      ) : project && generator === "memory" ? (
         <MemorySidebar key={project.id} project={project} />
       ) : project && generator === "flow" ? (
         <FlowSidebar key={project.id} project={project} />

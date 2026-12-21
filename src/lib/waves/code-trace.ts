@@ -11,6 +11,10 @@ export type Condition = {
   line: number
   text: string // "if (i_start)", "case (state) IDLE"
   names: string[]
+  // What it tests: "i_start", or "state" for a case.
+  test: string
+  isElse?: boolean // the test has to be false
+  labels?: string[] // of a case, empty for its default
 }
 
 export type Driver = {
@@ -184,7 +188,17 @@ export function traceModule(
       line: lineAt(tokens[from].at),
       text: textOf(from, to),
       names: namesIn(from, to),
+      test: textOf(from + 2, to - 1),
     }
+  }
+  function partsOf(from: number, to: number) {
+    const parts: string[] = []
+    while (from < to) {
+      const comma = Math.min(findFlat(from, [","]), to)
+      parts.push(textOf(from, comma))
+      from = comma + 1
+    }
+    return parts
   }
 
   function statement(conditions: Condition[], clocked?: string) {
@@ -211,7 +225,7 @@ export function traceModule(
       statement([...conditions, own], clocked)
       if (peek() === "else") {
         index++
-        const not = { ...own, text: `else of ${own.text}` }
+        const not = { ...own, text: `else of ${own.text}`, isElse: true }
         statement([...conditions, not], clocked)
       }
     } else if (/^case[xz]?$/.test(word)) {
@@ -223,7 +237,8 @@ export function traceModule(
       while (!isDone() && peek() !== "endcase") {
         const label = index
         const colon = findFlat(index, [":"])
-        if (peek() === "default") index += peek(1) === ":" ? 2 : 1
+        const isDefault = peek() === "default"
+        if (isDefault) index += peek(1) === ":" ? 2 : 1
         else index = colon + 1
         const names = namesIn(label, colon)
         if (isPlain && peek(-1) === ":") {
@@ -237,6 +252,8 @@ export function traceModule(
               line: lineAt(tokens[label].at),
               text: `${head.text} ${textOf(label, Math.min(colon, label + 12))}`,
               names: [...new Set([...head.names, ...names])],
+              test: head.test,
+              labels: isDefault ? [] : partsOf(label, colon),
             },
           ],
           clocked

@@ -25,7 +25,7 @@ import {
 } from "@/lib/behavior/trigger"
 import { keepApart } from "@/lib/flow/flow-layout"
 import { moveRoutes, type Route } from "@/lib/flow/flow-wires"
-import { readVcd, type Vcd } from "@/lib/waves/vcd"
+import { vcdOf, type Vcd } from "@/lib/waves/vcd"
 
 // The module that is open in the Behavior Inspector, with the triggers around it
 // on the canvas. Saved by itself in behavior/<module>/setup.json.
@@ -127,12 +127,7 @@ async function loadResult(root: string, module: string) {
   const { setup, result } = await filesApi.behavior(root, module)
   if (!result) return { setup }
   const { info, changed, log, wave } = result
-  const vcd = wave
-    ? readVcd(wave, info.clock, info.signals, info.status === "done")
-    : undefined
-  // Without a cycle it was ended before anything was recorded.
-  const hasWave = !!vcd?.waves[1].times.length
-  const loaded: Result = { info, changed, log, vcd: hasWave ? vcd : undefined }
+  const loaded: Result = { info, changed, log, vcd: vcdOf(wave, info) }
   return { setup, result: loaded }
 }
 

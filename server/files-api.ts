@@ -15,6 +15,7 @@ import {
 import type { Bench } from "../src/lib/behavior/trigger.ts"
 import { withExtension } from "../src/lib/project/verilog.ts"
 import {
+  listBehaviorResults,
   loadBehavior,
   runBehavior,
   saveBehavior,
@@ -32,6 +33,7 @@ import {
   saveDesign,
   saveGenerated,
 } from "./flow.ts"
+import { listCode } from "./modules.ts"
 import { exportNotes } from "./notes-export.ts"
 import { changeNotes, listNotes } from "./notes.ts"
 import {
@@ -51,7 +53,8 @@ import {
   toRelative,
   versionOf,
 } from "./shared.ts"
-import { newFileContent, templateFiles, templateFolders } from "./template.ts"
+import { importProject, scanImport } from "./import.ts"
+import { fillTemplate, newFileContent, templateFolders } from "./template.ts"
 import { copyBuiltIn, saveTestbenchFile } from "./testbench.ts"
 import { saveVivado, vivadoInfo } from "./vivado.ts"
 
@@ -71,6 +74,24 @@ function hasCheckpoints(entries: Dirent[]) {
   return entries.some(
     (entry) => entry.name === CHECKPOINTS && entry.isDirectory()
   )
+}
+
+function hasRtl(entries: Dirent[]) {
+  return entries.some((entry) => entry.name === "rtl" && entry.isDirectory())
+}
+
+// The files shown in the app: the standard folders are always listed, so that
+// files can be added to them.
+async function projectFiles(root: string) {
+  const items = ["rtl", "tb", "memory", "scripts", "Makefile", "README.md"]
+  const found = await Promise.all(items.map((item) => nodesIn(root, item)))
+  const visible = found
+    .flat()
+    .filter(({ path }) => !path.split("/").some((name) => name.startsWith(".")))
+  const missing = templateFolders.filter(
+    (folder) => !visible.some(({ path }) => path === folder)
+  )
+  return [...visible, ...missing.map((path) => ({ path, folder: true }))]
 }
 
 const MAX_TEXT_SIZE = 5 * 1024 * 1024
@@ -135,6 +156,7 @@ const actions: Record<string, (body: Body) => Promise<unknown>> = {
       // Hidden files count too, although they aren't listed.
       empty: found.length === 0,
       project: hasCheckpoints(found),
+      rtl: hasRtl(found),
       entries,
     }
   },
@@ -142,46 +164,38 @@ const actions: Record<string, (body: Body) => Promise<unknown>> = {
   // Fills an empty folder with the project template.
   async init(body) {
     const root = await realFolder(text(body, "root"))
-    const files = templateFiles(text(body, "name"))
     if ((await fs.readdir(root)).length) {
       throw new UserError("The root must be an empty folder.")
     }
-    for (const folder of templateFolders) {
-      await fs.mkdir(path.join(root, folder))
-    }
-    for (const [file, content] of Object.entries(files)) {
-      await fs.writeFile(path.join(root, file), content, { flag: "wx" })
-    }
-    return {
-      root,
-      files: [
-        ...templateFolders.map((folder) => ({ path: folder, folder: true })),
-        ...Object.keys(files).map((file) => ({ path: file })),
-      ],
-    }
+    return { root, files: await fillTemplate(root, text(body, "name")) }
   },
 
-  // Continues a project made earlier. Only reads the folder, changes nothing.
+  // Continues a project made earlier, or one with an rtl folder. Only reads the
+  // folder, changes nothing.
   async open(body) {
     const root = await realFolder(text(body, "root"))
-    if (!hasCheckpoints(await fs.readdir(root, { withFileTypes: true }))) {
-      throw new UserError(`This folder has no ${CHECKPOINTS} folder.`)
-    }
-    const items = ["rtl", "tb", "memory", "scripts", "Makefile", "README.md"]
-    const found = await Promise.all(items.map((item) => nodesIn(root, item)))
-    const visible = found
-      .flat()
-      .filter(
-        ({ path }) => !path.split("/").some((name) => name.startsWith("."))
+    const found = await fs.readdir(root, { withFileTypes: true })
+    if (!hasCheckpoints(found) && !hasRtl(found)) {
+      throw new UserError(
+        `This folder has no ${CHECKPOINTS} or rtl folder. Import a copy of it instead.`
       )
-    // The standard folders are always listed, so that files can be added to them.
-    const missing = templateFolders.filter(
-      (folder) => !visible.some(({ path }) => path === folder)
-    )
-    return {
-      root,
-      files: [...visible, ...missing.map((path) => ({ path, folder: true }))],
     }
+    return { root, files: await projectFiles(root) }
+  },
+
+  // What a folder made without this app has, to copy into a new project.
+  importScan: (body) => scanImport(text(body, "source")),
+
+  async importProject(body) {
+    if (!Array.isArray(body.files)) throw new UserError("Missing files.")
+    const root = await importProject(
+      text(body, "source"),
+      text(body, "parent"),
+      text(body, "folder"),
+      body.files.map(String),
+      text(body, "name")
+    )
+    return { root, files: await projectFiles(root) }
   },
 
   // Copies files into a folder of the root. Never moves or overwrites anything.
@@ -343,6 +357,9 @@ const actions: Record<string, (body: Body) => Promise<unknown>> = {
   async flowModules(body) {
     return listModules(await realFolder(text(body, "root")))
   },
+  async codeModules(body) {
+    return listCode(await realFolder(text(body, "root")))
+  },
   async flowModule(body) {
     const params = body.params as Record<string, string>
     const root = await realFolder(text(body, "root"))
@@ -410,6 +427,9 @@ const actions: Record<string, (body: Body) => Promise<unknown>> = {
   async behavior(body) {
     const root = await realFolder(text(body, "root"))
     return loadBehavior(root, text(body, "module"))
+  },
+  async behaviorResults(body) {
+    return listBehaviorResults(await realFolder(text(body, "root")))
   },
   async behaviorSave(body) {
     const root = await realFolder(text(body, "root"))

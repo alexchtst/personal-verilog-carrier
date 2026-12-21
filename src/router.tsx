@@ -6,6 +6,7 @@ import {
 
 import { AppLayout } from "@/layouts/app-layout"
 import { BehaviorPage } from "@/pages/behavior-page"
+import { SnapshotPage } from "@/pages/documentation-project-page"
 import { FlowGeneratorPage } from "@/pages/flow-generator-page"
 import { HomePage } from "@/pages/home-page"
 import { ImportantNotesPage } from "@/pages/important-notes-page"
@@ -81,6 +82,13 @@ const importantNotesRoute = createRoute({
   component: ImportantNotesPage,
 })
 
+// Pictures of a project: /snapshot/riscv-core/machine/fetch.state.
+const snapshotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/snapshot/{-$project}/{-$kind}/{-$item}",
+  component: SnapshotPage,
+})
+
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     homeRoute,
@@ -92,6 +100,7 @@ export const router = createRouter({
     behaviorRoute,
     notesRoute,
     importantNotesRoute,
+    snapshotRoute,
   ]),
 })
 

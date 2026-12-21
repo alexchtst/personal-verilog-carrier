@@ -35,14 +35,11 @@ import {
   useTableView,
   type Section,
 } from "@/lib/waves/table-view"
-import { splitLabel, type Wave } from "@/lib/waves/vcd"
+import { splitLabel } from "@/lib/waves/vcd"
+import type { WaveRow } from "@/lib/waves/wave-rows"
 
 export const ROW = 28
 const DRAG_TYPE = "application/x-waves"
-
-export type WaveRow =
-  | { wave: Wave; section: Section | "clock" }
-  | { group: number; name: string; count: number; closed: boolean }
 
 // The names of the waves. They can be dragged to another place, pinned above the
 // others and put in groups.

@@ -1,4 +1,4 @@
-import type { RunSignal } from "@/lib/flow/flow-design"
+import type { RunInfo, RunSignal } from "@/lib/flow/flow-design"
 
 // Reads the VCD file of a simulation, and writes its values as text.
 
@@ -19,7 +19,7 @@ const units = { s: 1e12, ms: 1e9, us: 1e6, ns: 1e3, ps: 1, fs: 1e-3 }
 
 // `isComplete` is false when the simulation was ended halfway: then the last
 // line can be cut off.
-export function readVcd(
+function readVcd(
   text: string,
   clock: RunSignal[], // clk, cycle, clk, cycle, ...
   signals: RunSignal[],
@@ -86,6 +86,16 @@ export function readVcd(
     }
   }
   return { waves, end: time, picoseconds }
+}
+
+// Undefined when it was ended before the first cycle.
+export function vcdOf(
+  text: string,
+  { clock, signals, status }: Pick<RunInfo, "clock" | "signals" | "status">
+) {
+  if (!text) return
+  const vcd = readVcd(text, clock, signals, status === "done")
+  return vcd.waves[1].times.length ? vcd : undefined
 }
 
 function add({ times, values }: Wave, time: number, value: string) {

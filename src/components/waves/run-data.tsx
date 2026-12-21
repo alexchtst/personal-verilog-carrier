@@ -8,6 +8,7 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { ExportCsv } from "@/components/waves/export-csv"
 import { WaveTable } from "@/components/waves/wave-table"
 import { WaveView, type Markers, type View } from "@/components/waves/wave-view"
 import { setResultView, useFlow } from "@/lib/flow/flow-store"
@@ -30,6 +31,7 @@ export function RunData({
   vcd,
   all = vcd.waves,
   trace,
+  name,
   viewKey,
   view: resultView,
   startCycle = 0,
@@ -39,6 +41,7 @@ export function RunData({
   vcd: Vcd
   all?: Wave[] // also what isn't in this part of the design
   trace?: React.ComponentProps<typeof WaveView>["trace"]
+  name: string // of an exported file
   viewKey: string // what the choices for the table are saved for
   view: "wave" | "table"
   startCycle?: number
@@ -127,6 +130,22 @@ export function RunData({
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [])
 
+  const cycleAt = (time: number) => Math.max(indexAt(primary.times, time), 0)
+  const { a, b } = markers
+  const exportCsv = (
+    <ExportCsv
+      vcd={vcd}
+      all={all}
+      name={name}
+      viewKey={viewKey}
+      view={resultView}
+      markers={
+        a === undefined || b === undefined
+          ? undefined
+          : [cycleAt(Math.min(a, b)), cycleAt(Math.max(a, b))]
+      }
+    />
+  )
   const clockName = (index: number) =>
     waves[index].label.replace(/\.cycle$/, "")
   const toolbar = (extra?: React.ReactNode) => (
@@ -234,13 +253,20 @@ export function RunData({
         setMarkers={setMarkers}
         view={view}
         setView={setView}
-        toolbar={toolbar}
+        toolbar={(buttons) =>
+          toolbar(
+            <>
+              {buttons}
+              {exportCsv}
+            </>
+          )
+        }
       />
     )
   }
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {toolbar()}
+      {toolbar(exportCsv)}
       <WaveTable
         vcd={vcd}
         viewKey={viewKey}

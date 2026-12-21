@@ -121,7 +121,7 @@ function RootForm({
         <DialogTitle>Set Root Project</DialogTitle>
         <DialogDescription>
           Choose an empty folder to start a new project, or a folder with
-          checkpoints (.chkpt) to continue an existing one.
+          checkpoints (.chkpt) or an rtl folder to continue an existing one.
           {isOther &&
             " The current root stays on your computer, but this project will no longer use it."}
           {isOther &&
@@ -147,7 +147,9 @@ function RootForm({
               ? "This folder is empty. The project's folders and template files will be created in it."
               : listing.project
                 ? "This folder has checkpoints. Its files will be opened as they are."
-                : "This folder isn't empty and has no checkpoints, so it can't be used."}
+                : listing.rtl
+                  ? "This folder has an rtl folder. Its files will be opened as they are."
+                  : "This folder has no checkpoints and no rtl folder, so it can't be used. Import a copy of it with Open Existing Project."}
           </p>
         )
       )}
@@ -156,10 +158,14 @@ function RootForm({
           Cancel
         </Button>
         <Button
-          disabled={!(listing?.empty || listing?.project) || pending}
+          disabled={
+            !(listing?.empty || listing?.project || listing?.rtl) || pending
+          }
           onClick={() => listing && handleSet(listing)}
         >
-          {listing?.project ? "Open Project" : "Use This Folder"}
+          {listing?.project || listing?.rtl
+            ? "Open Project"
+            : "Use This Folder"}
         </Button>
       </DialogFooter>
     </>

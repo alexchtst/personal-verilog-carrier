@@ -83,6 +83,16 @@ export async function loadBehavior(root: string, module: string) {
   return { setup, result: { info, ...results } }
 }
 
+// The modules with a result.
+export async function listBehaviorResults(root: string) {
+  const { target } = await resolveInRoot(root, BEHAVIOR)
+  const names = await fs.readdir(target).catch(() => [])
+  const found = await Promise.all(
+    names.map((name) => fs.stat(path.join(target, name, INFO)).catch(() => {}))
+  )
+  return { modules: names.filter((_, index) => found[index]?.isFile()).sort() }
+}
+
 export async function saveBehavior(
   root: string,
   module: string,
